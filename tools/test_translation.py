@@ -1,6 +1,7 @@
 """Exercise project routing and read-only source/terminology access in disposable projects."""
 import io
 import json
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -243,6 +244,79 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertFalse(result['ok'])
         self.assertNotIn('Namaz', json.dumps(result))
+
+
+    # A stand-in for the editor's model call: it records what it received, then prints its edit.
+    EDITOR = ("import json, os, sys\n"
+              "sys.stdin.reconfigure(encoding='utf-8'); sys.stdout.reconfigure(encoding='utf-8')\n"
+              "text = sys.stdin.read()\n"
+              "json.dump({'brief': sys.argv[1], 'text': text, 'folder': os.listdir('.')}, open(sys.argv[2], 'w', encoding='utf-8'))\n")
+
+    def edit_unit(self, answer):
+        """A translated unit with a locator, a heading, two paragraphs, an author note and a term note."""
+        self.term(footnote='Approved note.')
+        self.save('translations/ro/book/project.json', dict(t.load(self.manifest), verbatim_script='Arabic'))
+        self.save('sources/book/segments/001-one.md',
+                  '## text/one.xhtml\n\n### Source heading\n\nSource one الله.\n\nSource two.[^1]\n\n[^1]: Source note.\n')
+        self.seen = self.root / 'seen.json'
+        self.save('local.json', {'editor_command': [sys.executable, '-c', self.EDITOR + answer, '{brief}', str(self.seen)]})
+        self.save('translations/ro/SOUL.md', 'Brief in the target language.\n')
+        return self.save('translations/ro/book/translation/001-one.ro.md',
+                         '## text/one.xhtml\n\n### Draft heading\n\nDraft one الله, namaz (rugăciune rituală)[^namaz].\n\n'
+                         '**Draft** two.[^1]\n\n[^1]: Draft note.\n\n    Draft continued.\n\n[^namaz]: Approved note.\n')
+
+    def test_edit_gives_the_editor_only_the_brief_and_the_target_text(self):
+        target = self.edit_unit("print(text.replace('Draft', 'Edited'))")
+        code, output = self.cli('edit', '--project', t.relative(self.manifest), '--unit', '001-one')
+        self.assertEqual((code, output['result']), (0, {'target': 'translations/ro/book/translation/001-one.ro.md',
+                                                        'lines_sent': 5, 'lines_changed': 4, 'lines_kept_for_marks': []}))
+        seen = json.loads(self.seen.read_text(encoding='utf-8'))
+        # The instruction is the language's SOUL.md; the call runs in an empty folder.
+        self.assertEqual((seen['brief'], seen['folder']), ('Brief in the target language.', []))
+        # Neither the locator that the source also holds nor the approved term's note is sent.
+        self.assertEqual(seen['text'], '### Draft heading\n\nDraft one الله, namaz (rugăciune rituală)[^namaz].\n\n'
+                                       '**Draft** two.[^1]\n\n[^1]: Draft note.\n\nDraft continued.\n')
+        # The heading keeps its draft form; a continued note line keeps its indent.
+        self.assertEqual(target.read_text(encoding='utf-8'),
+                         '## text/one.xhtml\n\n### Draft heading\n\nEdited one الله, namaz (rugăciune rituală)[^namaz].\n\n'
+                         '**Edited** two.[^1]\n\n[^1]: Edited note.\n\n    Edited continued.\n\n[^namaz]: Approved note.\n')
+
+    def test_edit_keeps_the_draft_of_a_line_whose_protected_marks_changed(self):
+        target = self.edit_unit("print(text.replace('Draft', 'Edited').replace('.[^1]', '.').replace('الله', 'الل'))")
+        result = t.edit(t.relative(self.manifest), '001-one')
+        self.assertEqual((result['lines_changed'], result['lines_kept_for_marks']), (2, [5, 7]))
+        text = target.read_text(encoding='utf-8')
+        self.assertIn('Draft one الله, namaz (rugăciune rituală)[^namaz].\n', text)
+        self.assertIn('**Draft** two.[^1]\n', text)
+        self.assertIn('[^1]: Edited note.\n', text)
+        terms = knowledge.load_project_terms(t.load(self.manifest), self.root)
+        marks = lambda line: t.protected_marks(line, terms, 'ARABIC')
+        # A retained term may be inflected; its first-use form, emphasis and note definition may not change.
+        self.assertEqual(marks('A namaz (x)[^namaz] b.'), marks('B, namazul (y)[^namaz].'))
+        for changed in ('A namaz[^namaz] b.', 'A namaz (x) b.', 'A b.', 'A **namaz** (x)[^namaz] b.', '[^namaz]: A namaz (x) b.'):
+            self.assertNotEqual(marks('A namaz (x)[^namaz] b.'), marks(changed), changed)
+
+    def test_edit_leaves_the_unit_unchanged_when_lines_are_lost_or_the_call_fails(self):
+        target = self.edit_unit("print(text.split('\\n')[0])")
+        before = t.fingerprint(target)
+        code, output = self.cli('edit', '--project', t.relative(self.manifest), '--unit', '001-one')
+        self.assertEqual(code, 2)
+        self.assertIn('1 lines for 5', output['error'])
+        self.edit_unit("sys.exit('refused')")
+        with self.assertRaisesRegex(ValueError, 'Editor command failed'):
+            t.edit(t.relative(self.manifest), '001-one')
+        self.assertEqual(t.fingerprint(target), before)
+
+    def test_edit_needs_the_brief_and_the_command(self):
+        self.edit_unit("print(text)")
+        (self.root / 'translations/ro/SOUL.md').write_text(' \n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'No editor brief: write translations/ro/SOUL.md'):
+            t.edit(t.relative(self.manifest), '001-one')
+        self.save('translations/ro/SOUL.md', 'Brief.\n')
+        (self.root / 'local.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'No editor command'):
+            t.edit(t.relative(self.manifest), '001-one')
+        self.assertFalse(self.seen.exists())
 
 
 

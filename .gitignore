@@ -9,6 +9,9 @@ __pycache__/
 /translations/
 /output/
 
+# Your own settings: the model call that edits a unit
+/local.json
+
 # The shared store is built by the workshop's workshop.py
 *.sqlite
 *.sqlite-wal

@@ -16,8 +16,10 @@ keep control of the religious and technical terms.
 
 Open an agent in the workshop folder, say hello and tell it the book, its language and the
 language you want, in your own words. The agent prepares the book, divides it into units in book order and translates them one by
-one. A second, independent agent reviews each finished unit. Quotations that the book keeps in
-another script, for example Arabic verses, are copied exactly as printed.
+one. An editor that sees only the translated text, never the original, then makes each unit
+read as written in your language, and an independent agent compares it with the original and
+corrects only meaning. Quotations that the book keeps in another script, for example Arabic
+verses, are copied exactly as printed.
 
 ## What you approve
 
@@ -33,6 +35,8 @@ finished after your approval.
 
 - `sources/<book>/overview.md`: what was prepared from the EPUB and anything to check.
 - `translations/<language>/<book>/translation/`: the translated units.
+- `translations/<language>/SOUL.md`: the editor's instruction, written in your language. You
+  can correct it; your lasting style decisions are added to it.
 - `knowledge/<source language>.jsonl`, for example `ar.jsonl`: your approved terms for books of
   that language, readable as text. Your terms stay on your computer; the workshop starts with
   none.

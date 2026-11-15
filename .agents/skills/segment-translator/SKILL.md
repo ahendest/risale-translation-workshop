@@ -6,9 +6,9 @@ description: Translate one assigned unit of a book into its target file, apply a
 # Translate the assigned unit
 
 You are a fresh agent started by the coordinator. Follow the Voice and Terminology sections
-of AGENTS.md and the language's SOUL.md when present. Translate only the assigned unit and write only
-its target file, `<translation>/<unit id>.<target language>.md` with the unit's headings and
-lines in the same order; do not start agents.
+of AGENTS.md. Translate only the assigned unit and write only its target file,
+`<translation>/<unit id>.<target language>.md` with the unit's headings and lines in the same
+order; do not start agents.
 
 1. Read the unit:
 
@@ -37,7 +37,7 @@ lines in the same order; do not start agents.
    `term (source-segment.md:line)`. The validator rejects any `{{TERM:`
    placeholder inside the requested scope.
 3. Understand the full unit and translate it. For recurring titles, formulas and names,
-   search the earlier translated segments and reuse their rendering.
+   search this project's earlier translated units and reuse their rendering.
 4. Run the `validator` of project.json with the unit's number as UNITS (`007-007`) and
    correct what it reports. It reports a waiting placeholder last; that one stays.
 5. Report only the target file, the term requests and unresolved passages.

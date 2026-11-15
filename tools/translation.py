@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Bounded project preparation, source units, terminology requests and verbatim restoration."""
+"""Bounded project preparation, source units, terminology requests, verbatim restoration and the source-blind edit."""
 import argparse
 import hashlib
 import json
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -14,6 +16,9 @@ import knowledge
 import validate_translation
 
 ROOT = Path(__file__).resolve().parents[1]
+# The user's own, untracked settings: `editor_command`, the model call that `edit` runs.
+LOCAL = 'local.json'
+EDIT_TIMEOUT = 1800
 
 
 def require(condition, message):
@@ -230,6 +235,82 @@ def restore_verbatim(data, unit_path):
     return {'target': relative(target), 'restored_words': restored}
 
 
+def protected_marks(line, terms, script):
+    """What an edit must keep in a line: note calls, waiting placeholders, kept titles, emphasis marks, text in
+    the verbatim script, and each retained term with the form of its first use. Inflection is free."""
+    v = validate_translation
+    plain = v.PLACEHOLDER_RE.sub(lambda match: ' ' * len(match.group()), line)
+    retained = []
+    for _, end, identifier in v.retained_occurrences(plain, terms):
+        parenthetical = v.PARENTHETICAL_RE.match(plain, end)
+        after = parenthetical.end() if parenthetical else end
+        retained.append((identifier, bool(parenthetical), plain.startswith('[^', after)))
+    return (sorted(v.NOTE_ID_RE.findall(line)), bool(re.match(r'\s*\[\^[^\]\n]+\]:', line)),
+            sorted(v.PLACEHOLDER_RE.findall(line)), sorted(v.TITLE_RE.findall(line)), line.count('**'),
+            sorted(v.script_runs(line, script)) if script else [], sorted(retained))
+
+
+def edit(project_path, unit_id):
+    """Have the unit's target text edited by a model call that receives the target language and nothing else.
+
+    The call is the user's `editor_command` in local.json. Its instruction is the language's SOUL.md, put in
+    place of `{brief}`; its input is the unit's target lines, without the notes of approved terms and without
+    the lines that the source also holds (locators, quotations kept as printed); it runs in an empty folder.
+    Its output must hold the same lines in the same order. A heading, and a line whose protected marks
+    changed, keeps its draft form."""
+    path, data = project(project_path)
+    row = next((row for row in units(data) if row['id'] == unit_id), None)
+    require(row, 'Unknown source unit')
+    target = local(data['translation']) / f"{unit_id}.{data['target_language']}.md"
+    require(target.is_file(), 'The unit has no translation file')
+    brief = path.parent.parent / 'SOUL.md'
+    instruction = brief.read_text(encoding='utf-8').strip() if brief.is_file() else ''
+    require(instruction, f'No editor brief: write {relative(brief)} in the target language only')
+    settings = ROOT / LOCAL
+    command = load(settings).get('editor_command') if settings.is_file() else None
+    require(isinstance(command, list) and command and all(isinstance(part, str) for part in command),
+            f'No editor command: set editor_command in {LOCAL}')
+    terms = knowledge.load_project_terms(data, ROOT)
+    script = (data.get('verbatim_script') or '').upper()
+    text = target.read_text(encoding='utf-8')
+    lines = text.splitlines(keepends=True)
+    starts, offset = [], 0
+    for line in lines:
+        starts.append(offset)
+        offset += len(line)
+    notes = [(start, end) for start, end, _, _ in validate_translation.note_blocks(text, terms)]
+    in_source = {line.strip() for line in local(row['path']).read_text(encoding='utf-8').splitlines()}
+    sent = [index for index, line in enumerate(lines)
+            if line.strip() and line.strip() not in in_source
+            and not any(start <= starts[index] < end for start, end in notes)]
+    result = {'target': relative(target), 'lines_sent': len(sent), 'lines_changed': 0, 'lines_kept_for_marks': []}
+    if not sent:
+        return result
+    command = [shutil.which(command[0]) or command[0]] + [part.replace('{brief}', instruction) for part in command[1:]]
+    with tempfile.TemporaryDirectory() as empty:
+        try:
+            done = subprocess.run(command, input='\n\n'.join(lines[index].strip() for index in sent) + '\n',
+                                  capture_output=True, encoding='utf-8', cwd=empty, timeout=EDIT_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise ValueError('Editor command gave no answer in time; the unit is unchanged')
+    require(done.returncode == 0, 'Editor command failed; the unit is unchanged: ' + (done.stderr or done.stdout)[-300:])
+    answer = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+    require(len(answer) == len(sent), f'Editor returned {len(answer)} lines for {len(sent)}; the unit is unchanged')
+    for index, new in zip(sent, answer):
+        old = lines[index]
+        body = old.strip()
+        if new == body or body.startswith('#'):
+            continue
+        if protected_marks(new, terms, script) != protected_marks(body, terms, script):
+            result['lines_kept_for_marks'].append(index + 1)
+            continue
+        lines[index] = old.replace(body, new, 1)
+        result['lines_changed'] += 1
+    if result['lines_changed']:
+        target.write_text(''.join(lines), encoding='utf-8')
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -242,7 +323,7 @@ def main(argv=None):
     p.add_argument('--project', required=True)
     p.add_argument('--cursor', type=int, default=0)
     p.add_argument('--limit', type=int, default=10)
-    for name in ('read', 'verbatim'):
+    for name in ('read', 'verbatim', 'edit'):
         p = commands.add_parser(name)
         p.add_argument('--project', required=True)
         p.add_argument('--unit', required=True)
@@ -254,6 +335,8 @@ def main(argv=None):
     try:
         if args.command == 'prepare':
             result = prepare(args.source, args.source_language, args.target_language, args.book)
+        elif args.command == 'edit':
+            result = edit(args.project, args.unit)
         elif args.command in ('segments', 'read', 'verbatim'):
             _, data = project(args.project)
             rows = units(data)

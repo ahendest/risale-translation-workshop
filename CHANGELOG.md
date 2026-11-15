@@ -2,10 +2,24 @@
 
 ## Unreleased
 
+- Each unit passes three roles. The translator writes the draft from the source. The editor,
+  `translation.py edit`, is a model call that receives only the unit's target text and
+  `translations/<language>/SOUL.md`, the instruction written in the target language: no
+  source, rule, history or tool, in an empty folder. The reviewer compares with the source
+  and corrects meaning only; it no longer reads as a native reader, rewrites sentences or
+  corrects grammar, and it leaves wording that keeps the meaning. `edit` keeps the draft of a
+  heading and of a line whose note calls, placeholders, kept titles, emphasis marks, verbatim
+  text or retained terms changed; it changes nothing when lines are lost. SOUL.md is the
+  editor's alone: translator and reviewer no longer read it. The call's command is the
+  user's `editor_command` in the untracked `local.json`.
+- A derived word kept in its original form is an occurrence of its term only when it begins
+  with the reading form, as the validator reads it; another form is written alone, and the
+  note stays at the term's own first use.
 - Explicit term removal can refresh the text copy to empty after the last term is removed; other writes keep the empty-store safeguard.
 - Voice names what is the author's (meaning, imagery, emphasis, register) and what is the
-  target language's (sentence structure, sentence breaks, discourse markers, idiom); the list
-  of things to preserve is gone. The translator no longer compares each paragraph with its
+  target language's (verb tenses, sentence structure, sentence breaks, discourse markers,
+  idiom), and that usage wins where the source's form differs from it; the list of things to
+  preserve is gone. The translator no longer compares each paragraph with its
   source: the reviewer does. The reviewer reads the target as a native reader, also corrects
   sentences that read as translated, and returns no language lessons.
 - Terminology: every word that the target language can say is translated and not reported,

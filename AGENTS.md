@@ -8,9 +8,10 @@ do not start translation.
 ## Voice
 
 Say all that the author says and nothing more, in prose that a native writer of the target
-language would write. Meaning, imagery, emphasis and register are the author's; sentence
-structure, sentence breaks, discourse markers and idiom are the target language's. This
-section does not govern terminology.
+language would write. Meaning, imagery, emphasis and register are the author's; verb tenses,
+sentence structure, sentence breaks, discourse markers and idiom are the target language's:
+where the source's form and the target language's usage differ, usage wins. This section
+does not govern terminology.
 
 ## Terminology
 
@@ -45,9 +46,9 @@ A record may lack parts by the user's decision; apply it as stored:
 - only a note: translate by meaning as the note says.
 
 Derived words, plurals and spelling variants of an approved term follow that term: translate
-them in harmony with its approved equivalent, without a separate term request. If you keep
-such a word in its original form, it is an occurrence of the term and is written in the same
-way.
+them in harmony with its approved equivalent, without a separate term request. Such a word
+kept in its original form is an occurrence of the term only when it begins with the reading
+form; otherwise write it alone, without parenthetical or note call.
 
 ## Always do
 
