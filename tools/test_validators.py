@@ -57,6 +57,14 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'Waiting terminology placeholder'):
             self.run_scope('001-002')
 
+    def test_waiting_unit_reports_its_other_faults_first(self):
+        self.save('translation/001-a.ro.md', FIRST.replace(QUOTE, 'بسم') + '\n{{TERM:audit}}\n')
+        with self.assertRaisesRegex(RuntimeError, 'Verbatim Arabic text changed.*translation.py verbatim .*--unit 001-a'):
+            self.run_scope('001-001')
+        self.save('translation/001-a.ro.md', FIRST + '\n{{TERM:audit}}\n')
+        with self.assertRaisesRegex(RuntimeError, 'Waiting terminology placeholder in 001-a.ro.md; every other check passed'):
+            self.run_scope('001-001')
+
     def test_coverage_needs_every_unit_and_no_strays(self):
         (self.root / 'translation/002-b.ro.md').unlink()
         self.assertEqual(self.run_scope('001-001'), 0)

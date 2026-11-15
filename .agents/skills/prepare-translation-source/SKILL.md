@@ -39,18 +39,20 @@ the user names it.
    calls. Text in other scripts, such as Arabic, is copied exactly by the tool; do not check
    it by hand.
 3. Fix a unit only for a defect the EPUB itself proves, by editing that file with the
-   smallest change. Record the fix in the overview under Defects. If meaning, negation,
+   smallest change. Record each fix, and each source defect you cannot fix, in the overview
+   under Defects. If meaning, negation,
    number, proper name, quotation or theology remains uncertain, hold that passage and report
    it.
 
 ## Project routes
 
 prepare writes project.json. Add only real values: `verbatim_script` with the Unicode
-script name (for example `Arabic`) when the source quotes another script and the translation
-keeps those quotations as printed; omit it when the whole source is written in that script.
+script name (for example `Arabic`) when the source holds text in another script, a quotation
+or a whole treatise: the translation keeps it as printed. Omit it when the whole source is
+written in that script.
 Omit progress, release, approval, history or segment status.
 
 ## Report
 
-Return to the coordinator: project path, unit count, documents not converted, fixes made and
-passages held.
+Return to the coordinator: project path, unit count, documents not converted, fixes made,
+defects left and passages held.

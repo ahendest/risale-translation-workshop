@@ -199,7 +199,10 @@ def check_verbatim(source: str, prose: str, script: str, name: str) -> None:
     target = " ".join(prose.split())
     for run, count in Counter(script_runs(source, script)).items():
         if target.count(run) < count:
-            raise RuntimeError(f"Verbatim {script.title()} text changed or missing in {name}: {run[:60]}")
+            # A copy can change the order of combining marks; translation.py restores the source's characters.
+            raise RuntimeError(f"Verbatim {script.title()} text changed or missing in {name}: {run[:60]}; if only the "
+                               f"order of its marks changed, restore it with: python3 -B tools/translation.py verbatim "
+                               f"--project PROJECT_JSON --unit {name.split('.')[0]}")
 
 
 def main(argv=None) -> int:
@@ -229,14 +232,16 @@ def main(argv=None) -> int:
     definitions, references = Counter(), Counter()
     noted: set[str] = set()
     notes = 0
+    waiting = []
     for target, source in targets.items():
         if not target.is_file():
             continue
         text = target.read_text(encoding="utf-8")
         if target in scope and not text.strip():
             raise RuntimeError(f"Empty translation unit: {target.name}")
+        # A waiting unit still fails, but after every other check, so its other faults are reported first.
         if target in scope and PENDING_TERM_RE.search(text):
-            raise RuntimeError(f"Waiting terminology placeholder in {target.name}; complete the term before validation")
+            waiting.append(target.name)
         if target in scope:
             calls, defined = author_notes(source.read_text(encoding="utf-8"), terms)
             if author_notes(text, terms) != (calls, defined):
@@ -251,6 +256,9 @@ def main(argv=None) -> int:
     for identifier in sorted({i for i in noted if terms[i]["body"]} | set(definitions) | set(references)):
         if definitions[identifier] != 1 or references[identifier] != 1:
             raise RuntimeError(f"Terminology note must be defined and called once in the book: {identifier}")
+    if waiting:
+        raise RuntimeError(f"Waiting terminology placeholder in {', '.join(waiting)}; every other check passed; "
+                           f"complete the term before validation")
     print(f"translation-ok units={len(scope)}: present and non-empty, no waiting terms, "
           f"author notes kept={notes}" + (f", verbatim {script.title()} kept" if script else "") +
           f", first uses with parenthetical and note={len(noted)}, later uses alone; meaning is not checked")

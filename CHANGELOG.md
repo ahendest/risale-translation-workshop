@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Explicit term removal can refresh the text copy to empty after the last term is removed; other writes keep the empty-store safeguard.
+- Voice names what is the author's (meaning, imagery, emphasis, register) and what is the
+  target language's (sentence structure, sentence breaks, discourse markers, idiom); the list
+  of things to preserve is gone. The translator no longer compares each paragraph with its
+  source: the reviewer does. The reviewer reads the target as a native reader, also corrects
+  sentences that read as translated, and returns no language lessons.
+- Terminology: every word that the target language can say is translated and not reported,
+  also names and attributes of God, honorifics and formulas. A concept is requested only when
+  it has no record, the author uses it as a fixed name, and the target language cannot say it
+  (its nearest word names another concept, or only a definition says it). The report
+  `translated: WORD` is gone: a doubt is no request. A person is named as the source names
+  the person, in the target language's letters.
+- The reviewer skill is rewritten as one complete job: read the unit's terms, review, correct
+  a fixed list of faults, validate, report. A waiting unit is reviewed once, after its terms
+  arrive: the reviewer completes its placeholders; the translator no longer does. The
+  coordinator gives a unit that the validator rejects to a reviewer.
+- The validator reports a waiting placeholder after every other check, so a waiting unit
+  shows its other faults first; it still fails. The translator runs the validator on its unit.
+- `translation.py verbatim` restores the source's exact characters in verbatim words whose
+  combining marks changed order in a copy; the validator names the command. `read` returns the
+  source path and the known terms, no longer the text: the source file is read once.
+- Text in the verbatim script is kept as printed also when it is a whole treatise. The
+  preparation agent records unfixed source defects in the overview.
+
 - A concept with a usual target-language word is translated without a term request; only a
   concept without one is requested and holds its unit. A word translated in doubt is reported
   as `translated: WORD` and its unit does not wait.

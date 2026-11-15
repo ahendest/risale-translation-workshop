@@ -35,6 +35,8 @@ word-prefix hit as `inflection` and an approved term inside a compound request a
 
 Every term write rewrites the store's text copy `knowledge/SOURCE_LANG.jsonl`, one approved term
 per line: the user's local backup. Git tracks neither it nor the SQLite file.
+Explicit removal also clears this copy when it removes the last term; other writes preserve
+an existing populated copy if the store is empty.
 
 ## First-use notes
 

@@ -7,20 +7,29 @@ do not start translation.
 
 ## Voice
 
-Write as the author wrote: keep the author's nuance, register, rhythm, tone and voice. This
-section governs style only, not terminology.
+Say all that the author says and nothing more, in prose that a native writer of the target
+language would write. Meaning, imagery, emphasis and register are the author's; sentence
+structure, sentence breaks, discourse markers and idiom are the target language's. This
+section does not govern terminology.
 
 ## Terminology
 
-When the target language has a usual word for a concept, translate with it and request
-nothing. Request a religious or technical concept that has no approved record only when the
-target language has no usual word for it; its unit waits. When a usual word exists but you
-doubt that it carries the concept's full meaning in the paragraph, translate with it and
-report the term as `translated: WORD`; the unit does not wait.
-Arabic origin alone does not make a word a term. The user decides requested terms in the
+Translate every word that the target language can say, with its usual word or, where it has
+no single word, a short phrase. This holds for names and attributes of God, honorifics and
+formulas too; a word's foreign origin does not make it a term. Report none of them.
+
+Request a concept only when all of these hold; then its unit waits:
+
+- it has no approved record;
+- the author uses it as the fixed name of a concept, not as a description;
+- the target language cannot say it: its nearest word names a different concept there, or
+  only a definition says it.
+
+A doubt is no request: decide and translate. The user decides requested terms in the
 terminology area. Existing approvals remain binding. Proposals, historical evidence and
 lexical matches do not approve wording. Name God as Allah, not with the target language's
-generic word for God.
+generic word for God. Name a person as the source does, not as another tradition does, and
+spell the name with the target language's letters.
 
 Use the approved reading form and note of the record. Inflect the retained term and its
 equivalent as the sentence requires; do not keep the original form blindly. At the first use
@@ -42,11 +51,9 @@ way.
 
 ## Always do
 
-- Preserve meaning, logic, negation, modality, referents, ambiguity, theology, imagery,
-  tone, repetition and quantities in natural prose; add no explanation or certainty.
 - Preserve accepted text, boundaries, format, names, headings and author notes. Copy
-  quotations in the project's `verbatim_script` exactly as the source prints them; a source
-  written in that script is translated. Do not restore excluded publisher material or
+  text in the project's `verbatim_script`, a quotation or a whole treatise, exactly as the
+  source prints it; a source written in that script is translated. Do not restore excluded publisher material or
   editorial references.
 - Write a book or treatise title kept in its original form in italics, `_Title_`; the
   validator reads it as a name, not as a term use.

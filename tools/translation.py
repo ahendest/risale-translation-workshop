@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded project preparation, source units and terminology requests."""
+"""Bounded project preparation, source units, terminology requests and verbatim restoration."""
 import argparse
 import hashlib
 import json
@@ -189,6 +189,47 @@ def known_terms(data, unit_path):
     return sorted(found.values(), key=lambda hit: (hit['line'], hit['id']))
 
 
+def script_words(text, script):
+    """Spans of unbroken characters of the script."""
+    spans, start = [], None
+    for index, character in enumerate(text):
+        if validate_translation.in_script(character, script):
+            start = index if start is None else start
+        elif start is not None:
+            spans.append((start, index))
+            start = None
+    if start is not None:
+        spans.append((start, len(text)))
+    return spans
+
+
+def restore_verbatim(data, unit_path):
+    """Give each word of the verbatim script in the unit's target file the source's exact characters when both
+    are the same text in Unicode: a copy can change the order of combining marks. Other differences stay for
+    the validator to report."""
+    script = (data.get('verbatim_script') or '').upper()
+    require(script, 'This project keeps no script verbatim')
+    source = local(unit_path)
+    target = local(data['translation']) / f"{source.stem}.{data['target_language']}.md"
+    require(target.is_file(), 'The unit has no translation file')
+    text = source.read_text(encoding='utf-8')
+    exact = {}
+    for start, end in script_words(text, script):
+        exact.setdefault(unicodedata.normalize('NFD', text[start:end]), set()).add(text[start:end])
+    text = target.read_text(encoding='utf-8')
+    parts, position, restored = [], 0, 0
+    for start, end in script_words(text, script):
+        forms = exact.get(unicodedata.normalize('NFD', text[start:end]), ())
+        # Two source spellings of one word give no single answer; leave the word to the validator.
+        if len(forms) == 1 and text[start:end] not in forms:
+            parts += [text[position:start], *forms]
+            position = end
+            restored += 1
+    if restored:
+        target.write_text(''.join(parts) + text[position:], encoding='utf-8')
+    return {'target': relative(target), 'restored_words': restored}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -201,9 +242,10 @@ def main(argv=None):
     p.add_argument('--project', required=True)
     p.add_argument('--cursor', type=int, default=0)
     p.add_argument('--limit', type=int, default=10)
-    p = commands.add_parser('read')
-    p.add_argument('--project', required=True)
-    p.add_argument('--unit', required=True)
+    for name in ('read', 'verbatim'):
+        p = commands.add_parser(name)
+        p.add_argument('--project', required=True)
+        p.add_argument('--unit', required=True)
     p = commands.add_parser('term-request')
     p.add_argument('--project', required=True)
     p.add_argument('--term', required=True)
@@ -212,7 +254,7 @@ def main(argv=None):
     try:
         if args.command == 'prepare':
             result = prepare(args.source, args.source_language, args.target_language, args.book)
-        elif args.command in ('segments', 'read'):
+        elif args.command in ('segments', 'read', 'verbatim'):
             _, data = project(args.project)
             rows = units(data)
             if args.command == 'segments':
@@ -222,8 +264,9 @@ def main(argv=None):
             else:
                 row = next((row for row in rows if row['id'] == args.unit), None)
                 require(row, 'Unknown source unit')
-                text = local(row['path']).read_text(encoding='utf-8')
-                result = {'source': row, 'text': text, 'known_terms': known_terms(data, row['path'])}
+                # The source file itself is the text: it is read once, with its line numbers.
+                result = ({'source': row, 'known_terms': known_terms(data, row['path'])} if args.command == 'read'
+                          else restore_verbatim(data, row['path']))
         else:
             result = term_request(args.project, args.term, args.at)
         print(json.dumps({'ok': True, 'result': result}, ensure_ascii=False))

@@ -126,8 +126,21 @@ class TranslationTests(unittest.TestCase):
         unit = second['result']['items'][0]
         self.assertEqual(unit, {'id': '002-two', 'path': 'sources/book/segments/002-two.md', 'lines': 2})
         _, read = self.cli('read', '--project', t.relative(self.manifest), '--unit', unit['id'])
-        self.assertIn('Second paragraph', read['result']['text'])
-        self.assertNotIn('Namaz', read['result']['text'])
+        # read names the source file and its terms; the text is read from the file, once.
+        self.assertEqual(read['result'], {'source': unit, 'known_terms': []})
+
+    def test_verbatim_restores_the_source_order_of_combining_marks_only(self):
+        manifest = dict(t.load(self.manifest), verbatim_script='Arabic')
+        self.save('translations/ro/book/project.json', manifest)
+        shadda_first, fatha_first = 'اِنَّ', 'اِنَّ'
+        self.assertNotEqual(shadda_first, fatha_first)
+        self.save('sources/book/segments/001-one.md', f'## text/one.xhtml\n{shadda_first} الله ve metin.\n')
+        target = self.save('translations/ro/book/translation/001-one.ro.md', f'## text/one.xhtml\n{fatha_first} اللة și text.\n')
+        code, output = self.cli('verbatim', '--project', t.relative(self.manifest), '--unit', '001-one')
+        self.assertEqual((code, output['result']['restored_words']), (0, 1))
+        # The reordered word is the source's again; the word with another letter is left for the validator.
+        self.assertEqual(target.read_text(encoding='utf-8'), f'## text/one.xhtml\n{shadda_first} اللة și text.\n')
+        self.assertEqual(self.cli('verbatim', '--project', t.relative(self.manifest), '--unit', '001-one')[1]['result']['restored_words'], 0)
 
     def test_bad_locations_and_empty_terms_do_not_emit_requests(self):
         for term, at in [('namaz', 'other.md:2'), ('namaz', t.relative(self.segment) + ':99'),

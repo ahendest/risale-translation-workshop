@@ -1,6 +1,6 @@
 ---
 name: translation-coordinator
-description: Coordinate a book translation. Prepare the source, give each unit to a fresh segment translator and the previous unit to a fresh reviewer, collect missing terms and validate.
+description: Coordinate a book translation. Prepare the source, give each unit to a fresh segment translator and each finished unit to a fresh reviewer, collect missing terms and validate.
 ---
 
 # Coordinate the translation
@@ -43,22 +43,18 @@ in a shorter prompt of one unit; only a second refusal goes to the user.
    [segment-translator skill](../segment-translator/SKILL.md),
    one unit at a time, so earlier renderings exist when the next unit starts. While a unit is
    translated, give the previous finished segment to a fresh reviewer of your own model with
-   the [translation-reviewer skill](../translation-reviewer/SKILL.md) and the
-   project, source and target locations; pass no translator reasoning or prior verdicts.
-   Segments with term placeholders wait for their terms.
-3. Append the term requests from the translators' reports, one `term (source-segment.md:line)`
-   per line, with its `translated: WORD` when reported, to
-   `../punctual-term-translation/results/requested-terms.md`; the terminology
-   area resolves it. When approved wording arrives, start a fresh segment
-   translator for each waiting segment to complete it, then its reviewer; complete waiting
-   segments and corrections in book order. When the approved
-   wording differs from a translated word, give the units that hold the word to a fresh
-   reviewer with that correction as scope.
-4. Collect reviews; run the manifest's validator after final changes, with the unit range as
-   scope (`--units 001-010`).
-   Check coverage before terminology; fix target_integrity failures. The validator also rejects
-   empty units, author notes whose calls or definitions differ from the source, a first use
-   without `term (equivalent)[^TERM_ID]` and a later use with a parenthetical. In book order,
-   the first retained occurrence of an approved term is the first use; the book defines its
-   exact note once, in the same unit. Report scope, checks and unresolved passages; do not
-   finalize passages awaiting terminology.
+   the [translation-reviewer skill](../translation-reviewer/SKILL.md), the project and the
+   unit; pass no translator reasoning or prior verdicts. A segment with term
+   placeholders waits for its terms: do not review it yet.
+3. Append the term requests from the translators' and reviewers' reports, one
+   `term (source-segment.md:line)` per line, to
+   `../punctual-term-translation/results/requested-terms.md`; the terminology area resolves
+   it. When approved wording arrives, give each waiting segment to a fresh reviewer, which
+   completes its placeholders and reviews it. When the user changes an approved term, give
+   the units that hold it to a fresh reviewer with that correction as scope. Do both in book
+   order.
+4. After the reviews, run the manifest's validator with the unit range as scope
+   (`--units 001-010`). Give a unit it rejects, with the message, to a fresh reviewer as
+   scope, then run it again. A waiting placeholder is reported last and is no fault of the
+   text. Report scope, checks and unresolved passages; do not finalize passages awaiting
+   terminology.

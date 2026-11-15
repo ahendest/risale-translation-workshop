@@ -255,7 +255,7 @@ class Knowledge:
         return {'integrity':'ok','lugat':len(base),'dictionaries':dictionaries,'terms':terms}
 
     @contextlib.contextmanager
-    def write(self,dry_run=False,export=True):
+    def write(self,dry_run=False,export=True,allow_empty_export=False):
         if not self.db.exists(): fail('missing_store','Initialize database first',4)
         c=sqlite3.connect(self.db,timeout=10); changed=False
         try:
@@ -270,10 +270,10 @@ class Knowledge:
         except Exception: c.rollback(); raise
         finally: c.close()
         if changed and export and self.config.get('export'):
-            self._refresh_export(self.store_path('export'))
+            self._refresh_export(self.store_path('export'),allow_empty=allow_empty_export)
 
-    def _refresh_export(self,output):
-        """Keep the text copy current; never replace a populated export with an empty store's view.
+    def _refresh_export(self,output,allow_empty=False):
+        """Keep the text copy current; only explicit removal may clear a populated export.
 
         The SQLite write lock is held during the export, so concurrent writers export in commit
         order and each export reads the latest committed state.
@@ -284,7 +284,7 @@ class Knowledge:
             lock.execute('BEGIN IMMEDIATE')
             with contextlib.closing(self.read()) as c:
                 populated=c.execute('SELECT 1 FROM terms LIMIT 1').fetchone()
-            if not populated and target.is_file() and target.read_text(encoding='utf-8').strip():
+            if not allow_empty and not populated and target.is_file() and target.read_text(encoding='utf-8').strip():
                 return
             self.export_terms(output)
         finally:

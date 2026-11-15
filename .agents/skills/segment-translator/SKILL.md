@@ -16,11 +16,12 @@ lines in the same order; do not start agents.
    python3 -B tools/translation.py read --project PROJECT_JSON --unit UNIT_ID
    ```
 
-   `known_terms` gives each approved term of the unit with its wording: `reading_form`,
-   `translation`, `note`, and `first_use` with the exact `footnote` when no earlier unit holds
-   the term. A hit can be another word with the same letters; decide by the paragraph.
-2. Check a concept that is not among the known terms and has no usual target-language word,
-   or whose usual word you doubt:
+   `source.path` is the unit's source file; read it with its line numbers. `known_terms`
+   gives each approved term of the unit with its wording: `reading_form`, `translation`,
+   `note`, and `first_use` with the exact `footnote` when no earlier unit holds the term. A
+   hit can be another word with the same letters; decide by the paragraph. A concept that
+   `known_terms` does not list has no record.
+2. Request a concept only when AGENTS.md Terminology requires it:
 
    ```bash
    python3 -B tools/translation.py term-request --project PROJECT_JSON --term "TERM" --at "SOURCE_SEGMENT.md:LINE"
@@ -34,11 +35,9 @@ lines in the same order; do not start agents.
    concept; otherwise treat the term as missing. For a missing term, keep
    `{{TERM:source form}}` as a placeholder and collect the returned request text
    `term (source-segment.md:line)`. The validator rejects any `{{TERM:`
-   placeholder inside the requested scope. For a word translated in doubt, write no
-   placeholder; collect its request text followed by `translated: WORD`.
-3. Understand the full unit, translate it and compare each target paragraph against its
-   source. For recurring titles, formulas and names, search the earlier translated segments
-   and reuse their rendering.
-4. When completing a waiting segment, read the unit again and replace each placeholder as
-   its record says.
+   placeholder inside the requested scope.
+3. Understand the full unit and translate it. For recurring titles, formulas and names,
+   search the earlier translated segments and reuse their rendering.
+4. Run the `validator` of project.json with the unit's number as UNITS (`007-007`) and
+   correct what it reports. It reports a waiting placeholder last; that one stays.
 5. Report only the target file, the term requests and unresolved passages.
