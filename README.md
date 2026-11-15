@@ -53,8 +53,9 @@ an Arabic one.
 
 1. **You name the book** and the two languages.
 2. **The agents translate** the book in order. Quotations in another script, such as Arabic
-   verses, are copied exactly. A second agent reviews each unit and keeps recurring phrases
-   consistent across the book.
+   verses, are copied exactly. An editor that sees only the translated text makes each unit
+   read as written in your language; a reviewer then compares it with the original, corrects
+   only meaning and keeps recurring phrases consistent across the book.
 3. **New terms are collected.** Units that contain them wait.
 4. **You approve each term.** For every new term you read two proposals with their notes and a
    reviewer's choice, then tell the agent which wording you approve.
