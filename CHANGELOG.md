@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- The editor receives numbered paragraphs and returns only those it changed, each one whole. A
+  paragraph that comes back broken keeps its draft; an answer with unknown, repeated or missing
+  numbers changes nothing. `edit` reports `lines_kept_as_draft`.
+- Translator and editor prefer today's common word to an archaic one.
+- The agents that work on the text receive one task and no other instruction. The translator
+  works from the English master, with the language's name filled in; reviewer, editor and the
+  term agents work in the target language. `briefs/` holds the master texts of translator, reviewer, term rules and editor;
+  `translation.py brief --role translator|reviewer --project P --unit U [--scope TEXT]` prints
+  it with the unit's paths, commands and approved terms.
+  It replaces the segment-translator and translation-reviewer skills and the Voice and
+  Terminology sections of AGENTS.md.
+- `translation.py verses` numbers the Quran verses that a book keeps in its verbatim script:
+  a note call after the quotation and a footnote with the reference, such as `Coran 2:29`,
+  in the source and in the translation, with each language's label. The reference text is
+  the Tanzil Uthmani text in `knowledge/sources/quran/`. A quotation gets a number only when
+  its letters occur once in the Quran, at word boundaries, and are not too short. The
+  validator checks each verse note against its reference.
+- A religious formula keeps its original wording, spelled with the target language's letters;
+  a blessing on a person is translated.
+- Terminology: `Allah` stands where the source names God; the source's words for god, lord and
+  the like, also in an address, are translated with their usual word.
+- Voice: where the source joins a word and its synonym and both say one thing in the target
+  language, the translation writes it once.
+- The translator no longer searches earlier translated units for recurring wording: `read`
+  gives the approved terms, and the reviewer still checks recurring titles, formulas and names.
+- A book can be a PDF with selectable text. `tools/prepare_pdf.py prepare` first checks the
+  PDF: selectable text on most pages, a main script that matches `pdf_scripts` in
+  `knowledge/config.json`, and a source language for which PDF preparation is open; otherwise
+  it stops and writes nothing. It writes the same located units as an EPUB, read from type
+  size and position, and `passages.json`, every line with letters of another script.
+  `passages` and `confirm` compare those lines with the printed page one by one; a correction
+  may change only that script's text. `translation.py prepare` reports a PDF's units
+  available when every passage is confirmed. PDF preparation needs pypdf.
 - Each unit passes three roles. The translator writes the draft from the source. The editor,
   `translation.py edit`, is a model call that receives only the unit's target text and
   `translations/<language>/SOUL.md`, the instruction written in the target language: no
@@ -9,7 +42,7 @@
   and corrects meaning only; it no longer reads as a native reader, rewrites sentences or
   corrects grammar, and it leaves wording that keeps the meaning. `edit` keeps the draft of a
   heading and of a line whose note calls, placeholders, kept titles, emphasis marks, verbatim
-  text or retained terms changed; it changes nothing when lines are lost. SOUL.md is the
+  text or retained terms changed. SOUL.md is the
   editor's alone: translator and reviewer no longer read it. The call's command is the
   user's `editor_command` in the untracked `local.json`.
 - A derived word kept in its original form is an occurrence of its term only when it begins

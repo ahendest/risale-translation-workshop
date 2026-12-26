@@ -332,27 +332,37 @@ def overview(book, epub, book_id, files, skipped, defects):
     return '\n'.join(lines) + '\n'
 
 
-def write(epub, book_id, root=ROOT):
+def check_book_id(book_id):
     if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', book_id):
         raise ValueError('Book ID must be lowercase ASCII words joined by hyphens')
-    book, files, skipped, defects = convert(epub, book_id)
-    if not files:
-        raise ValueError('The EPUB has no convertible text')
+
+
+def save(root, book_id, outputs):
+    """Write the prepared files, given by their path under sources/BOOK_ID; refuse when existing units differ."""
     target = Path(root) / 'sources' / book_id
     segments = target / 'segments'
-    outputs = {segments / name: text for name, text in files.items()}
-    outputs[target / 'overview.md'] = overview(book, epub, book_id, files, skipped, defects)
+    outputs = {target / name: text for name, text in outputs.items()}
     existing = set(segments.glob('*.md')) if segments.is_dir() else set()
     changed = sorted(p.relative_to(root).as_posix() for p in existing - outputs.keys())
     changed += sorted(p.relative_to(root).as_posix() for p, text in outputs.items()
                       if p.is_file() and p.read_text(encoding='utf-8') != text)
     if changed:
-        raise ValueError('Prepared source differs from this EPUB; changing segmentation needs approval: ' + ', '.join(changed[:10]))
+        raise ValueError('Prepared source differs from this source file; changing segmentation needs approval: ' + ', '.join(changed[:10]))
     segments.mkdir(parents=True, exist_ok=True)
     for path, text in outputs.items():
         if not path.is_file():
             path.write_text(text, encoding='utf-8')
-    return {'book_id': book_id, 'overview': (target / 'overview.md').relative_to(root).as_posix(),
+    return (target / 'overview.md').relative_to(root).as_posix()
+
+
+def write(epub, book_id, root=ROOT):
+    check_book_id(book_id)
+    book, files, skipped, defects = convert(epub, book_id)
+    if not files:
+        raise ValueError('The EPUB has no convertible text')
+    outputs = {'segments/' + name: text for name, text in files.items()}
+    outputs['overview.md'] = overview(book, epub, book_id, files, skipped, defects)
+    return {'book_id': book_id, 'overview': save(root, book_id, outputs),
             'units': len(files), 'skipped': len(skipped), 'defects': len(set(defects))}
 
 

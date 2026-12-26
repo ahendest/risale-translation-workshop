@@ -111,10 +111,24 @@ class TranslationTests(unittest.TestCase):
                 t.prepare(str(source), 'tr', 'ro')
             self.assertEqual(imported.read_bytes(), b'PK-external')
 
-    def test_only_epub_sources_are_accepted(self):
-        source = self.save('Book-original-sources/book.pdf', b'%PDF-fixture')
-        with self.assertRaisesRegex(ValueError, 'EPUB'):
+    def test_only_epub_and_pdf_sources_are_accepted(self):
+        source = self.save('Book-original-sources/book.docx', b'PK-fixture')
+        with self.assertRaisesRegex(ValueError, 'EPUB or PDF'):
             t.prepare(t.relative(source), 'tr', 'ro')
+
+    def test_pdf_units_wait_until_every_passage_is_confirmed(self):
+        source = self.save('Book-original-sources/Kitap.pdf', b'%PDF-fixture')
+        result = t.prepare(t.relative(source), 'tr', 'ro')
+        self.assertEqual(result['preparation_command'], ['python3', '-B', 'tools/prepare_pdf.py', 'prepare', '--pdf',
+                                                         'Book-original-sources/Kitap.pdf', '--book', 'kitap',
+                                                         '--source-language', 'tr'])
+        self.save('sources/kitap/segments/001-pages-1.md', '## pages 1\n\nText.\n')
+        index = {'passages': [{'id': '00001', 'confirmed': False}]}
+        self.save('sources/kitap/passages.json', index)
+        self.assertEqual(t.prepare(t.relative(source), 'tr', 'ro')['state'], 'preparation_required')
+        index['passages'][0]['confirmed'] = True
+        self.save('sources/kitap/passages.json', index)
+        self.assertEqual(t.prepare(t.relative(source), 'tr', 'ro')['state'], 'available')
 
     def test_units_follow_file_names_and_read_one_unit(self):
         self.save('sources/book/segments/002-two.md', '## text/two.xhtml\nSecond paragraph.\n')
@@ -142,6 +156,24 @@ class TranslationTests(unittest.TestCase):
         # The reordered word is the source's again; the word with another letter is left for the validator.
         self.assertEqual(target.read_text(encoding='utf-8'), f'## text/one.xhtml\n{shadda_first} اللة și text.\n')
         self.assertEqual(self.cli('verbatim', '--project', t.relative(self.manifest), '--unit', '001-one')[1]['result']['restored_words'], 0)
+
+    def test_verses_number_source_and_translation_with_each_language_label(self):
+        verse = 'حَسْبُنَا اللّٰهُ وَنِعْمَ الْوَكِيلُ'
+        self.save('knowledge/quran.txt', f'3|173|{verse}\n3|174|فَٱنقَلَبُوا۟ بِنِعْمَةٍ\n')
+        config = dict(t.load(self.root / 'knowledge/config.json'), quran={
+            'text': 'knowledge/quran.txt', 'script': 'Arabic', 'min_letters': 10, 'label': {'tr': 'Kur’an', 'ro': 'Coran'}})
+        self.save('knowledge/config.json', config)
+        self.assertEqual(self.cli('verses', '--project', t.relative(self.manifest))[0], 2)  # no verbatim script
+        self.save('translations/ro/book/project.json', dict(t.load(self.manifest), verbatim_script='Arabic'))
+        source = self.save('sources/book/segments/001-one.md', f'## text/one.xhtml\nAyet: {verse}\n')
+        target = self.save('translations/ro/book/translation/001-one.ro.md', f'## text/one.xhtml\nVersetul: {verse}\n')
+        code, output = self.cli('verses', '--project', t.relative(self.manifest))
+        self.assertEqual((code, output['result']), (0, {'source_units': 1, 'translated_units': 1, 'notes': 1}))
+        self.assertEqual(source.read_text(encoding='utf-8'),
+                         f'## text/one.xhtml\nAyet: {verse}[^quran-3-173]\n\n[^quran-3-173]: Kur’an 3:173\n')
+        self.assertEqual(target.read_text(encoding='utf-8'),
+                         f'## text/one.xhtml\nVersetul: {verse}[^quran-3-173]\n\n[^quran-3-173]: Coran 3:173\n')
+        self.assertEqual(self.cli('verses', '--project', t.relative(self.manifest))[1]['result']['source_units'], 0)
 
     def test_bad_locations_and_empty_terms_do_not_emit_requests(self):
         for term, at in [('namaz', 'other.md:2'), ('namaz', t.relative(self.segment) + ':99'),
@@ -224,6 +256,37 @@ class TranslationTests(unittest.TestCase):
         code, routed = self.cli('read', '--project', t.relative(self.manifest), '--unit', '002-two')
         self.assertEqual((code, routed['ok']), (0, True))
 
+    def test_brief_is_the_whole_task_of_one_role(self):
+        self.term()
+        manifest = json.loads(self.manifest.read_text(encoding='utf-8'))
+        manifest['validator'] = ['python3', 'check.py', '--units', 'UNITS']
+        self.save('translations/ro/book/project.json', manifest)
+        project = t.relative(self.manifest)
+        with self.assertRaisesRegex(ValueError, 'prepare this target language'):
+            t.brief(project, '001-one', 'translator')
+        for name in ('TRANSLATOR', 'REVIEWER', 'TERMS'):
+            self.save(f'briefs/{name}.md', (knowledge.ROOT / f'briefs/{name}.md').read_text(encoding='utf-8'))
+        for name in ('REVIEWER', 'TERMS'):
+            self.save(f'translations/ro/{name}.md', 'Own version.\n' + (knowledge.ROOT / f'briefs/{name}.md').read_text(encoding='utf-8'))
+        self.save('translations/ro/briefs.json', {'language': 'Romanian'})
+        text = t.brief(project, '001-one', 'translator')
+        for part in ('## Terms', '"translation": "rugăciune rituală"', '"first_use": true', '--units 001-001',
+                     'sources/book/segments/001-one.md:LINE', '{{TERM:original form}}'):
+            self.assertIn(part, text)
+        self.assertNotIn('null', text)
+        # The translator works from the master with the language's name, the reviewer from the language's own version.
+        self.assertIn('native writer of Romanian', text)
+        self.assertNotIn('TARGET LANGUAGE', text)
+        self.assertNotIn('Own version.', text)
+        with self.assertRaisesRegex(ValueError, 'no translation file'):
+            t.brief(project, '001-one', 'reviewer')
+        self.save('translations/ro/book/translation/001-one.ro.md', 'Text.\n')
+        review = t.brief(project, '001-one', 'reviewer', 'Fix {source} in line 2')
+        self.assertIn('Fix {source} in line 2', review)
+        self.assertEqual(review.count('Own version.'), 2)
+        with self.assertRaisesRegex(ValueError, 'Only a review'):
+            t.brief(project, '001-one', 'translator', 'scope')
+
     def test_read_does_not_silently_skip_unavailable_terminology_store(self):
         self.store.db.unlink()
         code, result = self.cli('read', '--project', t.relative(self.manifest), '--unit', '001-one')
@@ -269,13 +332,13 @@ class TranslationTests(unittest.TestCase):
         target = self.edit_unit("print(text.replace('Draft', 'Edited'))")
         code, output = self.cli('edit', '--project', t.relative(self.manifest), '--unit', '001-one')
         self.assertEqual((code, output['result']), (0, {'target': 'translations/ro/book/translation/001-one.ro.md',
-                                                        'lines_sent': 5, 'lines_changed': 4, 'lines_kept_for_marks': []}))
+                                                        'lines_sent': 5, 'lines_changed': 4, 'lines_kept_as_draft': []}))
         seen = json.loads(self.seen.read_text(encoding='utf-8'))
         # The instruction is the language's SOUL.md; the call runs in an empty folder.
         self.assertEqual((seen['brief'], seen['folder']), ('Brief in the target language.', []))
         # Neither the locator that the source also holds nor the approved term's note is sent.
-        self.assertEqual(seen['text'], '### Draft heading\n\nDraft one الله, namaz (rugăciune rituală)[^namaz].\n\n'
-                                       '**Draft** two.[^1]\n\n[^1]: Draft note.\n\nDraft continued.\n')
+        self.assertEqual(seen['text'], '¶1 ### Draft heading\n\n¶2 Draft one الله, namaz (rugăciune rituală)[^namaz].\n\n'
+                                       '¶3 **Draft** two.[^1]\n\n¶4 [^1]: Draft note.\n\n¶5 Draft continued.\n')
         # The heading keeps its draft form; a continued note line keeps its indent.
         self.assertEqual(target.read_text(encoding='utf-8'),
                          '## text/one.xhtml\n\n### Draft heading\n\nEdited one الله, namaz (rugăciune rituală)[^namaz].\n\n'
@@ -284,7 +347,7 @@ class TranslationTests(unittest.TestCase):
     def test_edit_keeps_the_draft_of_a_line_whose_protected_marks_changed(self):
         target = self.edit_unit("print(text.replace('Draft', 'Edited').replace('.[^1]', '.').replace('الله', 'الل'))")
         result = t.edit(t.relative(self.manifest), '001-one')
-        self.assertEqual((result['lines_changed'], result['lines_kept_for_marks']), (2, [5, 7]))
+        self.assertEqual((result['lines_changed'], result['lines_kept_as_draft']), (2, [5, 7]))
         text = target.read_text(encoding='utf-8')
         self.assertIn('Draft one الله, namaz (rugăciune rituală)[^namaz].\n', text)
         self.assertIn('**Draft** two.[^1]\n', text)
@@ -296,12 +359,25 @@ class TranslationTests(unittest.TestCase):
         for changed in ('A namaz[^namaz] b.', 'A namaz (x) b.', 'A b.', 'A **namaz** (x)[^namaz] b.', '[^namaz]: A namaz (x) b.'):
             self.assertNotEqual(marks('A namaz (x)[^namaz] b.'), marks(changed), changed)
 
-    def test_edit_leaves_the_unit_unchanged_when_lines_are_lost_or_the_call_fails(self):
-        target = self.edit_unit("print(text.split('\\n')[0])")
+    def test_edit_takes_the_returned_lines_and_keeps_the_others(self):
+        target = self.edit_unit("print('¶5 New end.\\n\\n¶4 [^1]: Broken\\nover lines.')")
+        result = t.edit(t.relative(self.manifest), '001-one')
+        self.assertEqual((result['lines_changed'], result['lines_kept_as_draft']), (1, [9]))
+        text = target.read_text(encoding='utf-8')
+        for line in ('**Draft** two.[^1]\n', '[^1]: Draft note.\n', '    New end.\n'):
+            self.assertIn(line, text)
+        self.edit_unit("print('¶0')")
+        self.assertEqual(t.edit(t.relative(self.manifest), '001-one')['lines_changed'], 0)
+
+    def test_edit_leaves_the_unit_unchanged_when_the_answer_or_the_call_fails(self):
+        target = self.edit_unit("print('')")
         before = t.fingerprint(target)
-        code, output = self.cli('edit', '--project', t.relative(self.manifest), '--unit', '001-one')
-        self.assertEqual(code, 2)
-        self.assertIn('1 lines for 5', output['error'])
+        for answer, error in (('', 'returned nothing'), ('Draft', 'without a line number'), ('¶6 x', 'line number 6'),
+                              ('¶2 x\\n¶2 y', 'line number 2'), ('¶0\\n¶2 x', 'line number 0')):
+            self.edit_unit(f"print('{answer}')")
+            code, output = self.cli('edit', '--project', t.relative(self.manifest), '--unit', '001-one')
+            self.assertEqual(code, 2)
+            self.assertIn(error, output['error'])
         self.edit_unit("sys.exit('refused')")
         with self.assertRaisesRegex(ValueError, 'Editor command failed'):
             t.edit(t.relative(self.manifest), '001-one')

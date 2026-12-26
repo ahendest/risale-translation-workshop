@@ -7,6 +7,7 @@ import hashlib
 import os
 import json
 import re
+import shutil
 import sqlite3
 import sys
 import unicodedata
@@ -22,6 +23,30 @@ LISAN_BASE = 1000000
 LISAN_CONTINUED = re.compile(r'\(\s*تابع')
 LISAN_REPEAT = re.compile(r'^.*?\.{3,}\s*\.{3}\s*')
 LISAN_ENTRY = re.compile(r'(?m)^@\s*([^:\n]{1,60}?)\s*:\s*')
+
+def fill_brief(folder, name, blocks, shared=None, language=None):
+    """An agent's whole task: the task text once, the shared text, then the data block of each item with its
+    {placeholders} filled in. With `language`, the folder holds masters and TARGET LANGUAGE becomes that name."""
+    def read(part):
+        path = Path(folder) / f'{part}.md'
+        if not path.is_file():
+            raise ValueError(f'No {path}: prepare this target language first (python3 -B workshop.py language LANG)')
+        text = path.read_text(encoding='utf-8')
+        return text.replace('TARGET LANGUAGE', language) if language else text
+    task, separator, block = read(name).partition('\n---\n')
+    if not separator:
+        raise ValueError(f'{name}.md needs a --- line between the task and the data')
+    parts = [task.strip()] + ([read(shared).strip()] if shared else [])
+    for values in blocks:
+        missing = [key for key in values if '{' + key + '}' not in block]
+        if missing:
+            raise ValueError(f'{name}.md lacks the placeholders: ' + ', '.join(missing))
+        # One pass, so that braces inside the data are never filled in.
+        parts.append(re.sub(r'\{(' + '|'.join(values) + r')\}', lambda m: values[m[1]], block).strip())
+    text = '\n\n'.join(parts)
+    # On Windows the interpreter may be named python only.
+    return text if shutil.which('python3') else text.replace('python3 -B ', 'python -B ')
+
 
 class KnowledgeError(Exception):
     def __init__(self, code, message, exit_code=3):

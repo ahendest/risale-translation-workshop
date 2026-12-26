@@ -44,7 +44,7 @@ A term's note lives in the translation, not in the store: the first retained occ
 the term in book order reads `term (equivalent)[^TERM_ID]`, with the native footnote defined
 by the exact approved footnote in the same unit; later uses are the term alone. A record may
 lack a reading form, a translation or a footnote; each is a user
-decision that [AGENTS.md](../AGENTS.md#terminology) applies. A footnote ID is a term note
+decision that [TERMS.md](../briefs/TERMS.md) applies. A footnote ID is a term note
 when it names an approved term. Preserve author note IDs, bodies and numbering without collisions.
 Exclude generated contents and verbatim quotations from replacement. The book validator checks
 the note's place and wording.

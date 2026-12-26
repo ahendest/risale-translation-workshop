@@ -9,7 +9,8 @@ Each source unit `NNN-name.md` has the target file `NNN-name.<language>.md`.
 A term's first use is read from the translation itself: in book order, the first retained
 occurrence of an approved term carries its parenthetical equivalent and footnote call, and the
 book defines that note once. Later occurrences are the term alone, without a parenthetical. A term ID is a footnote ID
-that names an approved term; other footnotes are author notes.
+that names an approved term; other footnotes are author notes. A verse note, which
+`translation.py verses` writes, reads as the Quran label of the target language and the reference.
 """
 
 from __future__ import annotations
@@ -26,8 +27,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from knowledge import APOSTROPHES, load_project_terms, unit_files, unit_number, unit_range  # noqa: E402
+from quran import PREFIX as QURAN_PREFIX, expected_note  # noqa: E402
 
 PENDING_TERM_RE = re.compile(r"\{\{TERM:")
+QURAN_NOTE_RE = re.compile(r"^\[\^(" + QURAN_PREFIX + r"[0-9_-]+)\]:[ \t]*(.*)$", re.M)
 # A waiting unit outside the scope keeps its placeholders; they are not term occurrences.
 PLACEHOLDER_RE = re.compile(r"\{\{TERM:[^}\n]*\}\}")
 TERM_DEFINITION_RE = re.compile(r"^\[\^([^\]\n]+)\]:[ \t]*(.*)$")
@@ -229,6 +232,8 @@ def main(argv=None) -> int:
         raise RuntimeError(f"Translation scope coverage failed: units={args.units} missing={missing}")
 
     terms = load_project_terms(project, REPO_ROOT)
+    config = json.loads((REPO_ROOT / project.get("knowledge", "knowledge/config.json")).read_text(encoding="utf-8"))
+    quran_label = config.get("quran", {}).get("label", {}).get(language)
     definitions, references = Counter(), Counter()
     noted: set[str] = set()
     notes = 0
@@ -248,6 +253,11 @@ def main(argv=None) -> int:
                 raise RuntimeError(f"Author notes differ from the source in {target.name}: "
                                    f"source calls={sorted(calls.elements())} definitions={sorted(defined.elements())}")
             notes += sum(defined.values())
+            for identifier, body in QURAN_NOTE_RE.findall(text):
+                expected = expected_note(identifier, quran_label) if quran_label else None
+                if body.strip() != expected:
+                    raise RuntimeError(f"Verse note {identifier} in {target.name} must read: {expected}; restore it "
+                                       f"with: python3 -B tools/translation.py verses --project PROJECT_JSON")
         text = PLACEHOLDER_RE.sub(lambda match: " " * len(match.group()), text)
         prose = check_editorial_footnotes(text, target, terms, noted, definitions, references)
         if script and target in scope:

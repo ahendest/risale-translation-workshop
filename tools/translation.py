@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Bounded project preparation, source units, terminology requests, verbatim restoration and the source-blind edit."""
+"""Bounded project preparation, source units, terminology requests, verbatim restoration, Quran verse numbers and
+the source-blind edit."""
 import argparse
 import hashlib
 import json
 import re
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -13,6 +15,7 @@ import unicodedata
 from pathlib import Path
 
 import knowledge
+import quran
 import validate_translation
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,7 +79,7 @@ def prepare(source, source_language, target_language, book=None):
         require(source_language in allowed, f'Supported source languages: {sorted(allowed)}')
     source = (ROOT / source).resolve()
     require(source.is_file(), 'The book path must identify an existing file')
-    require(source.suffix.lower() == '.epub', 'The source must be an EPUB file')
+    require(source.suffix.lower() in ('.epub', '.pdf'), 'The source must be an EPUB or PDF file')
     book_id = slug(book or source.stem)
     import_from = None
     if not source.is_relative_to(ROOT):
@@ -116,12 +119,21 @@ def prepare(source, source_language, target_language, book=None):
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         local(data['prepared_source']).mkdir(parents=True, exist_ok=True)
     rows = units(data)
-    command = ['python3', '-B', 'tools/prepare_epub.py', '--epub', relative(source),
-               '--book', Path(data['prepared_source']).parent.name]
-    return {'state': 'available' if rows else 'preparation_required', 'project': relative(path),
+    book_id = Path(data['prepared_source']).parent.name
+    if source.suffix.lower() == '.pdf':
+        command = ['python3', '-B', 'tools/prepare_pdf.py', 'prepare', '--pdf', relative(source),
+                   '--book', book_id, '--source-language', source_language]
+        index = local(Path(data['prepared_source']).parent / 'passages.json')
+        # A PDF's units are ready when every passage in another script is confirmed against the page image.
+        unconfirmed = sum(not p['confirmed'] for p in load(index)['passages']) if index.is_file() else None
+        ready = bool(rows) and unconfirmed == 0
+    else:
+        command = ['python3', '-B', 'tools/prepare_epub.py', '--epub', relative(source), '--book', book_id]
+        ready = bool(rows)
+    return {'state': 'available' if ready else 'preparation_required', 'project': relative(path),
             'source': relative(source), 'prepared_source': data['prepared_source'],
             'translation': data.get('translation'), 'unit_count': len(rows),
-            'preparation_command': None if rows else command}
+            'preparation_command': None if ready else command}
 
 
 def term_request(project_path, term, location):
@@ -194,6 +206,39 @@ def known_terms(data, unit_path):
     return sorted(found.values(), key=lambda hit: (hit['line'], hit['id']))
 
 
+def brief(project_path, unit_id, role, scope=None):
+    """The whole task of a unit's translator or reviewer; the agent reads nothing else. The translator works from
+    the master text, the reviewer from the version in the target language."""
+    path, data = project(project_path)
+    row = next((row for row in units(data) if row['id'] == unit_id), None)
+    require(row, 'Unknown source unit')
+    require(data.get('translation') and data.get('validator'), 'The project has no translation or validator route')
+    target = local(data['translation']) / f"{unit_id}.{data['target_language']}.md"
+    require(role == 'translator' or target.is_file(), 'The unit has no translation file')
+    require(role == 'reviewer' or not scope, 'Only a review takes a scope')
+    number = knowledge.unit_number(Path(row['path']))
+    folder = shlex.quote(ROOT.as_posix())
+    check = [part.replace('UNITS', f'{number:03d}-{number:03d}') for part in data['validator']]
+    terms = [json.dumps({k: v for k, v in hit.items() if v not in (None, False)}, ensure_ascii=False)
+             for hit in known_terms(data, row['path'])]
+    values = {'source': local(row['path']).as_posix(), 'target': target.as_posix(),
+              'script': data.get('verbatim_script') or '-', 'terms': '\n'.join('- ' + term for term in terms) or '-',
+              'check_command': f'cd {folder} && ' + shlex.join(check)}
+    if role == 'translator':
+        values['term_command'] = (f'cd {folder} && python3 -B tools/translation.py term-request --project '
+                                  f"{shlex.quote(relative(path))} --term \"TERM\" --at {shlex.quote(row['path'] + ':LINE')}")
+    else:
+        values['scope'] = scope or '-'
+    own = ROOT / 'translations' / data['target_language']
+    if role == 'reviewer':
+        return knowledge.fill_brief(own, 'REVIEWER', [values], 'TERMS')
+    record = own / 'briefs.json'
+    language = load(record).get('language') if record.is_file() else None
+    require(language, 'The target language has no recorded name: prepare this target language first '
+                      f"(python3 -B workshop.py language {data['target_language']})")
+    return knowledge.fill_brief(ROOT / 'briefs', 'TRANSLATOR', [values], 'TERMS', language)
+
+
 def script_words(text, script):
     """Spans of unbroken characters of the script."""
     spans, start = [], None
@@ -250,14 +295,35 @@ def protected_marks(line, terms, script):
             sorted(v.script_runs(line, script)) if script else [], sorted(retained))
 
 
+def edited_lines(answer, count):
+    """The editor's answer as {line number: text}; None for a line that came back without text or broken over lines."""
+    found, number = {}, None
+    rows = [row.strip() for row in answer.splitlines() if row.strip()]
+    if rows == ['¶0']:
+        return found
+    for row in rows:
+        match = re.match(r'¶(\d+)(?:\s+(.*))?$', row)
+        if match:
+            number = int(match[1])
+            require(1 <= number <= count and number not in found,
+                    f'Editor returned an unknown or repeated line number {number}; the unit is unchanged')
+            found[number] = match[2]
+        else:
+            require(number, 'Editor returned text without a line number; the unit is unchanged')
+            found[number] = None
+    require(found, 'Editor returned nothing; the unit is unchanged')
+    return found
+
+
 def edit(project_path, unit_id):
     """Have the unit's target text edited by a model call that receives the target language and nothing else.
 
     The call is the user's `editor_command` in local.json. Its instruction is the language's SOUL.md, put in
     place of `{brief}`; its input is the unit's target lines, without the notes of approved terms and without
-    the lines that the source also holds (locators, quotations kept as printed); it runs in an empty folder.
-    Its output must hold the same lines in the same order. A heading, and a line whose protected marks
-    changed, keeps its draft form."""
+    the lines that the source also holds (locators, quotations kept as printed), each with its number as `¶3 text`;
+    it runs in an empty folder. It returns only the lines it changed, whole and numbered, or `¶0` for none. A
+    heading, a line that came back broken over several lines, and a line whose protected marks changed keep
+    their draft form."""
     path, data = project(project_path)
     row = next((row for row in units(data) if row['id'] == unit_id), None)
     require(row, 'Unknown source unit')
@@ -283,31 +349,62 @@ def edit(project_path, unit_id):
     sent = [index for index, line in enumerate(lines)
             if line.strip() and line.strip() not in in_source
             and not any(start <= starts[index] < end for start, end in notes)]
-    result = {'target': relative(target), 'lines_sent': len(sent), 'lines_changed': 0, 'lines_kept_for_marks': []}
+    result = {'target': relative(target), 'lines_sent': len(sent), 'lines_changed': 0, 'lines_kept_as_draft': []}
     if not sent:
         return result
     command = [shutil.which(command[0]) or command[0]] + [part.replace('{brief}', instruction) for part in command[1:]]
     with tempfile.TemporaryDirectory() as empty:
         try:
-            done = subprocess.run(command, input='\n\n'.join(lines[index].strip() for index in sent) + '\n',
+            done = subprocess.run(command, input='\n\n'.join(f'¶{number} {lines[index].strip()}' for number, index in enumerate(sent, 1)) + '\n',
                                   capture_output=True, encoding='utf-8', cwd=empty, timeout=EDIT_TIMEOUT)
         except subprocess.TimeoutExpired:
             raise ValueError('Editor command gave no answer in time; the unit is unchanged')
     require(done.returncode == 0, 'Editor command failed; the unit is unchanged: ' + (done.stderr or done.stdout)[-300:])
-    answer = [line.strip() for line in done.stdout.splitlines() if line.strip()]
-    require(len(answer) == len(sent), f'Editor returned {len(answer)} lines for {len(sent)}; the unit is unchanged')
-    for index, new in zip(sent, answer):
+    for number, new in edited_lines(done.stdout, len(sent)).items():
+        index = sent[number - 1]
         old = lines[index]
         body = old.strip()
         if new == body or body.startswith('#'):
             continue
-        if protected_marks(new, terms, script) != protected_marks(body, terms, script):
-            result['lines_kept_for_marks'].append(index + 1)
+        if new is None or protected_marks(new, terms, script) != protected_marks(body, terms, script):
+            result['lines_kept_as_draft'].append(index + 1)
             continue
         lines[index] = old.replace(body, new, 1)
         result['lines_changed'] += 1
     if result['lines_changed']:
         target.write_text(''.join(lines), encoding='utf-8')
+    return result
+
+
+def verses(project_path):
+    """Number the Quran verses that the project keeps in its verbatim script, in every source unit and every
+    translated unit: a note call after the quotation, a note with the label of the unit's language and the
+    reference. It replaces earlier verse notes, so running it again changes nothing."""
+    _, data = project(project_path)
+    config = load(local(data.get('knowledge') or 'knowledge/config.json')).get('quran')
+    require(config, 'No Quran text in the knowledge config')
+    script = (data.get('verbatim_script') or '').upper()
+    require(script and script == config['script'].upper(), f"The project keeps no {config['script']} text verbatim")
+    labels = config['label']
+    for language in (data['source_language'], data['target_language']):
+        require(labels.get(language), f'No Quran label for language {language} in the knowledge config')
+    text_path = local(config['text'])
+    in_script = lambda character: validate_translation.in_script(character, script)
+    result = {'source_units': 0, 'translated_units': 0, 'notes': 0}
+    folder = local(data['translation']) if data.get('translation') else None
+    for row in units(data):
+        for path, language, key in ((local(row['path']), data['source_language'], 'source_units'),
+                                    (folder / f"{row['id']}.{data['target_language']}.md" if folder else None,
+                                     data['target_language'], 'translated_units')):
+            if path is None or not path.is_file():
+                continue
+            old = path.read_text(encoding='utf-8')
+            new, notes = quran.annotate(old, labels[language], text_path, config['min_letters'], in_script)
+            if new != old:
+                path.write_text(new, encoding='utf-8')
+                result[key] += 1
+            if key == 'source_units':
+                result['notes'] += len(notes)
     return result
 
 
@@ -327,6 +424,13 @@ def main(argv=None):
         p = commands.add_parser(name)
         p.add_argument('--project', required=True)
         p.add_argument('--unit', required=True)
+    p = commands.add_parser('brief', help="print the whole task of a unit's agent")
+    p.add_argument('--project', required=True)
+    p.add_argument('--unit', required=True)
+    p.add_argument('--role', required=True, choices=('translator', 'reviewer'))
+    p.add_argument('--scope', help='for a review: the correction, feedback or validator message to work on')
+    p = commands.add_parser('verses')
+    p.add_argument('--project', required=True)
     p = commands.add_parser('term-request')
     p.add_argument('--project', required=True)
     p.add_argument('--term', required=True)
@@ -335,8 +439,13 @@ def main(argv=None):
     try:
         if args.command == 'prepare':
             result = prepare(args.source, args.source_language, args.target_language, args.book)
+        elif args.command == 'brief':
+            print(brief(args.project, args.unit, args.role, args.scope))
+            return 0
         elif args.command == 'edit':
             result = edit(args.project, args.unit)
+        elif args.command == 'verses':
+            result = verses(args.project)
         elif args.command in ('segments', 'read', 'verbatim'):
             _, data = project(args.project)
             rows = units(data)
