@@ -18,10 +18,22 @@ names another role. At the first message of a session:
    review every unit; new terms wait for the user's approval of exact wording in the
    conversation. When the report shows open
    terminology work, say so and offer to start it. Otherwise give the next step only: put the
-   book into `agentic-translate/Book-original-sources/EPUB/` (the optional Kavramlar Lugatı
+   book's EPUB into `agentic-translate/Book-original-sources/EPUB/`, or its PDF with
+   selectable text into `PDF/` (the optional Kavramlar Lugatı
    EPUB into `punctual-term-translation/sources/originals/`), then tell the book, its language
    and the target language.
-4. Guide one step at a time: ask for one thing, and after each answer say what happens next.
+   Ask which language they want to translate into when they have not said it.
+4. **Prepare a target language** once, before its first book or term, and again when the check
+   reports that a master changed:
+   - `python3 -B workshop.py language LANG` lists each master and its place in the language;
+   - translate each missing or changed master into that language, as a native writer would
+     say it: the language's own name for TARGET LANGUAGE; the `---` line, code blocks, words in
+     backticks and everything in braces unchanged; add no rule and drop none; keep the user's
+     own style lines in SOUL.md;
+   - give the pairs to one fresh agent that compares each with its master for lost, added or
+     changed rules and for unnatural language; correct what it finds;
+   - run the command again with `--accept "ENGLISH NAME OF THE LANGUAGE"`; continue only on `READY`.
+5. Guide one step at a time: ask for one thing, and after each answer say what happens next.
 
 ## One task per session
 

@@ -2,8 +2,8 @@
 
 The Risale translation workshop translates Islamic books into other languages with AI agents,
 while you keep control of the religious and technical terms. It was built for the Risale-i Nur
-collection and works for any Turkish or Arabic book you have as an EPUB file, translated into
-any language.
+collection and works for any Turkish or Arabic book you have as an EPUB file, or a Turkish book as a PDF
+whose text can be selected, translated into any language.
 
 ## Start here
 
@@ -18,10 +18,10 @@ Git Bash terminal that the agent uses for the commands.
    ```
 
 2. **Open your agent in the `risale-translation-workshop` folder and say hello.** It
-   introduces itself as your translation coordinator, prepares the workshop (folders for your
+   introduces itself as your translation coordinator, asks which language you want, prepares the workshop (folders for your
    books and the term database) and tells you whether everything is ready. You can also run
    this check yourself: `python3 workshop.py`.
-3. **Put your book in `agentic-translate/Book-original-sources/EPUB/`** and tell the agent the
+3. **Put your book in `agentic-translate/Book-original-sources/EPUB/` or `PDF/`** and tell the agent the
    book, its language and the language you want, in your own words. The agent runs everything
    and asks you only about meaning and wording.
 
@@ -29,7 +29,7 @@ Use a new session for each task: one for the translation, one for the terms. Whe
 to switch, the agent gives you a short message to paste into the new session; a fresh session
 keeps each task clear and focused.
 
-Books are never stored in the repositories; your EPUB files, translations and editions stay on
+Books are never stored in the repositories; your book files, translations and editions stay on
 your computer.
 
 The root [agent rules](AGENTS.md#harness-protection) require agents to preserve the workflow
@@ -57,20 +57,20 @@ an Arabic one.
    read as written in your language; a reviewer then compares it with the original, corrects
    only meaning and keeps recurring phrases consistent across the book.
 3. **New terms are collected.** Units that contain them wait.
-4. **You approve each term.** For every new term you read two proposals with their notes and a
-   reviewer's choice, then tell the agent which wording you approve.
+4. **You approve each term.** For every new term you read the established word, or two
+   proposals and a reviewer's choice when there is none, then tell the agent which wording you approve.
 5. **The waiting units are finished** with the approved wording and the note at the term's first
    use, then reviewed and checked.
 
-If your book is not a clean EPUB (a PDF, a scan, or a book written entirely in Arabic), read
-[Sources that are not a clean EPUB](agentic-translate/docs/source-options.md).
+For a PDF, a scan, or a book written entirely in Arabic, read
+[Sources: EPUB and PDF](agentic-translate/docs/source-options.md).
 
 ## The two parts
 
 | Part | What it does |
 | --- | --- |
-| [agentic-translate](agentic-translate/README.md) | Prepares the EPUB, translates the book unit by unit in book order, has every unit reviewed independently, and places each term's note at its first use. |
-| [punctual-term-translation](punctual-term-translation/README.md) | Researches each new term, writes two proposals with their notes, has them compared independently, and waits for your approval. |
+| [agentic-translate](agentic-translate/README.md) | Prepares the EPUB or PDF, translates the book unit by unit in book order, has every unit reviewed independently, and places each term's note at its first use. |
+| [punctual-term-translation](punctual-term-translation/README.md) | Researches each new term, proposes the established word or, when there is none, two proposals compared independently, and waits for your approval. |
 
 The research can also use the *Kavramlar Lugatı* EPUB. If you have it, put it in
 `punctual-term-translation/sources/originals/`.

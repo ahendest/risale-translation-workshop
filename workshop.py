@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Prepare the workshop and report whether it is ready. Safe to run again at any time."""
+import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -11,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 TRANSLATE = ROOT / 'agentic-translate'
 TERMS = ROOT / 'punctual-term-translation'
-FOLDERS = (TRANSLATE / 'Book-original-sources/EPUB', TERMS / 'sources/originals')
+FOLDERS = (TRANSLATE / 'Book-original-sources/EPUB', TRANSLATE / 'Book-original-sources/PDF', TERMS / 'sources/originals')
 # Lisan al-Arab (Ibn Manzur), public-domain text, from a fixed commit of
 # https://github.com/eliyahu-freedman/arabic-lexicon; downloaded, never tracked here.
 LISAN_URL = ('https://raw.githubusercontent.com/eliyahu-freedman/arabic-lexicon/'
@@ -128,14 +130,91 @@ def lines(path):
     return [line for line in path.read_text(encoding='utf-8').splitlines() if line.strip()] if path.is_file() else []
 
 
+def masters():
+    """The task texts that each target language holds in its own version, as tracked masters: name and path.
+    The book translator works from its master itself."""
+    return {path.name: path for area in (TRANSLATE, TERMS) for path in sorted((area / 'briefs').glob('*.md'))
+            if path.name != 'TRANSLATOR.md'}
+
+
+def fixed_parts(text):
+    """What a translated brief keeps unchanged: separator, code blocks, placeholders and code words."""
+    blocks = re.findall(r'^```.*?^```', text, re.S | re.M)
+    rest = re.sub(r'^```.*?^```', '', text, flags=re.S | re.M)
+    return {'--- lines': text.count('\n---\n'), 'code blocks': blocks,
+            'code words': set(re.findall(r'`[^`\n]+`', rest)),
+            'placeholders': sorted(re.findall(r'(?<!\{)\{[a-z_]+\}(?!\})', rest))}
+
+
+def language_faults(language):
+    """Why the briefs of a target language cannot be used yet; accepted ones are checked again on every run."""
+    folder = TRANSLATE / 'translations' / language
+    record = folder / 'briefs.json'
+    accepted = json.loads(record.read_text(encoding='utf-8')) if record.is_file() else {}
+    broken, waiting = [], []
+    if not accepted.get('language'):
+        waiting.append('the English name of the language is not recorded')
+    for name, master in masters().items():
+        text = master.read_text(encoding='utf-8')
+        if not (folder / name).is_file():
+            broken.append(f'{name}: missing')
+            continue
+        own = (folder / name).read_text(encoding='utf-8')
+        want, have = fixed_parts(text), fixed_parts(own)
+        # The user's own lines may add code words; the master's must stay.
+        have['code words'] &= want['code words']
+        broken += [f'{name}: {part} differ from the master' for part in want if want[part] != have[part]]
+        if 'TARGET LANGUAGE' in own:
+            broken.append(f'{name}: TARGET LANGUAGE is not replaced')
+        if accepted.get(name) != digest(text):
+            waiting.append(f'{name}: not accepted since its master changed' if name in accepted else f'{name}: not accepted yet')
+    return broken, waiting
+
+
+def digest(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def language(name, accept, title=None):
+    """Report the briefs of one target language; with accept, record that they were compared with their masters, and
+    the English name of the language, which the book translator's task uses."""
+    if not re.fullmatch(r'[a-z]{2,3}(-[a-z0-9]+)*', name):
+        print('PROBLEM: use a language code such as the project uses')
+        return 1
+    folder = TRANSLATE / 'translations' / name
+    broken, waiting = language_faults(name)
+    record = folder / 'briefs.json'
+    title = title or (json.loads(record.read_text(encoding='utf-8')).get('language') if record.is_file() else None)
+    if accept and not title:
+        broken.append('give the English name of the language after --accept')
+    if accept and not broken:
+        digests = {n: digest(p.read_text(encoding='utf-8')) for n, p in masters().items()}
+        record.write_text(json.dumps({'language': title, **digests}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+        waiting = []
+    for master in masters().values():
+        print(f'- {master.relative_to(ROOT).as_posix()} -> {(folder / master.name).relative_to(ROOT).as_posix()}')
+    for fault in broken + waiting:
+        print('PROBLEM: ' + fault)
+    print(f'LANGUAGE {name} ' + ('NOT READY' if broken or waiting else 'READY'))
+    return 1 if broken or waiting else 0
+
+
 def work(config):
     notes.append('Accepted source languages: ' + ', '.join(config['source_languages']) + '; any target language')
-    books = sorted(p.name for p in (TRANSLATE / 'Book-original-sources/EPUB').rglob('*.epub'))
-    notes.append('Books in Book-original-sources/EPUB: ' + (', '.join(books) if books else 'none yet'))
+    for kind in ('EPUB', 'PDF'):
+        books = sorted(p.name for p in (TRANSLATE / 'Book-original-sources' / kind).rglob('*.' + kind.lower()))
+        notes.append(f'Books in Book-original-sources/{kind}: ' + (', '.join(books) if books else 'none yet'))
     projects = sorted(p.parent.relative_to(TRANSLATE / 'translations').as_posix()
                       for p in (TRANSLATE / 'translations').glob('*/*/project.json'))
     if projects:
         notes.append('Translation projects: ' + ', '.join(projects))
+    for name in sorted({project.split('/')[0] for project in projects} |
+                       {p.parent.name for p in (TRANSLATE / 'translations').glob('*/briefs.json')}):
+        faults = sum(language_faults(name), [])
+        if faults:
+            warnings.append(f'Target language {name} is not ready: ' + '; '.join(faults))
+        else:
+            notes.append(f'Target language {name}: ready')
     requested, job = lines(TERMS / 'results/requested-terms.md'), lines(TERMS / 'results/current-job.md')
     runs = list((TERMS / 'data/runs').glob('*.json'))
     if requested or job or runs:
@@ -166,4 +245,6 @@ def main():
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
+    if len(sys.argv) > 2 and sys.argv[1] == 'language':
+        sys.exit(language(sys.argv[2], sys.argv[3:4] == ['--accept'], ' '.join(sys.argv[4:]).strip()))
     sys.exit(main())

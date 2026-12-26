@@ -10,7 +10,9 @@ agent of your own model.
 
 An agent started by the user follows [session-start](.agents/skills/session-start/SKILL.md)
 first. Every agent reads this file, the AGENTS.md of its area and the skill its task names;
-give every delegated agent these paths.
+give every delegated agent these paths. An agent whose task is one command that prints the
+whole task reads only that output. Start a delegated agent as the agent type of its role
+when your environment has one; it loads only the tools of that role.
 
 ## Harness protection
 
@@ -60,7 +62,7 @@ these gates; run the affected checks before declaring it complete.
 - Create a second store for a source language or a copied glossary.
 - Repeat the receiving area's internal workflow in the sending area's instructions.
 - Initialize another repository, commit, push, tag or publish without explicit instruction.
-- Track books: EPUB originals, prepared sources, translations and editions stay local.
+- Track books: EPUB and PDF originals, prepared sources, translations and editions stay local.
 
 ## Checks
 
