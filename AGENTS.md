@@ -50,11 +50,12 @@ Start with [term-translator](.agents/skills/term-translator/SKILL.md).
 
 ## Never do
 
-- Spawn another term-translator. Delegate only review.
+- Spawn another term-translator. Delegate only research and review.
 - Skip review or submit one candidate for a self-created translation.
-- Give the reviewer your reasoning, preference, research sources or conversation history.
+- Give a researcher or reviewer anything besides its `brief` command: no reasoning, preference,
+  research sources or conversation history.
 - Fabricate evidence, infer approval from historical records, or silently change approved text.
-- Edit a Voice section without a request.
+- Edit a text in `briefs/` without a request.
 
 ## Checks
 

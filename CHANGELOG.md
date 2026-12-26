@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- `briefs/` holds the master texts of the researcher and the reviewer.
+- A word counts as established only when at least two independent works use it.
+- Each term is researched by a fresh term-researcher with a bounded search; an established word
+  ends the research. The term translator only coordinates, records and asks for approval.
+  Wording the user has decided is recorded directly. One reviewer takes up to 5 comparisons
+  after all research has finished.
+- `brief --role researcher|reviewer --run RUN_ID` prints an agent's whole task in the target
+  language: the task text from `agentic-translate/translations/TARGET_LANG/`, the paragraph and
+  the dictionary entry or the comparison. These agents read no other instruction. It replaces
+  `review-packet`; `submit --input -` reads standard input.
+- `submit` accepts a null top-level `paragraph` for route `directed`, says which route needs a
+  paragraph, and returns `approval_digests` when no review is needed.
 - `remove --id TERM_ID --user-text-file FILE [--dry-run]` removes one note-only approval through the shared write path; records with a reading form, translation or footnote are refused.
 - A concept with a usual target-language word is recorded as its equivalent alone. A kept term
   is written alone after its first use; `later_use` is gone from proposals and records.

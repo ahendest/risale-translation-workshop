@@ -71,7 +71,7 @@ def text_or_null(value, name):
 
 
 def validate(content):
-    """Structural check of a resolve result; meaning and Arabic completeness need the final check."""
+    """Structural check of a resolve result; meaning and Arabic completeness are for the agents and the user."""
     fields(content, ['sense', 'route', 'reading_form', 'arabic', 'options'], ['note'])
     require(isinstance(content['sense'], str) and content['sense'].strip(), 'Empty sense')
     for key in ('reading_form', 'arabic', 'note'):
@@ -88,7 +88,8 @@ def validate(content):
             text_or_null(option[key], key)
         require(content['reading_form'] or option['translation'] or content.get('note'), 'A term needs a reading form, a translation or a note')
         require(not option['footnote'] or content['reading_form'], 'A footnote is called after the retained term; it needs a reading form')
-        require(option['paragraph'] or content['route'] == 'directed', 'Each option needs its paragraph')
+        require(option['paragraph'] or content['route'] == 'directed',
+                'Route ' + content['route'] + ' needs a paragraph with ' + TERM + '; only directed may leave it null')
         require(not (option['paragraph'] and option['translation']) or option['translation'] in option['paragraph'],
                 'Each paragraph must contain its translation')
         require(option['footnote'] is None or content['arabic'] is None or content['arabic'] in option['footnote'],
@@ -102,7 +103,11 @@ def validate(content):
 
 def expand(content):
     """A paragraph written once with {{TERM}} becomes each option's paragraph with its own translation."""
-    if 'paragraph' not in content:
+    if isinstance(content, dict) and content.get('paragraph') is None:
+        # No paragraph: validate decides whether the route allows it.
+        content = {k: v for k, v in content.items() if k != 'paragraph'}
+        if isinstance(content.get('options'), list):
+            content['options'] = [dict(o, paragraph=o.get('paragraph')) if isinstance(o, dict) else o for o in content['options']]
         return content
     template = content['paragraph']
     require(isinstance(template, str) and TERM in template, 'paragraph must contain ' + TERM)
@@ -324,7 +329,41 @@ class Store:
             run['review'] = None
             self._save(run)
             self._canvas_write(run_id, self.canvas_block(run))
-        return {'run_id': run_id, 'status': self.status(run), 'canvas': str(self.canvas)}
+        result = {'run_id': run_id, 'status': self.status(run), 'canvas': str(self.canvas)}
+        if result['status'] == 'ready_for_approval':
+            result['approval_digests'] = self.approval_digests(run)
+        return result
+
+    def dictionary(self, term, source_language, limit=1500):
+        """Dictionary entries whose headword is the term or, failing that, one of its words."""
+        store = self.knowledge(source_language)
+        def entries(word):
+            found = store.lugat_search(word)
+            return [store.lugat_get(row['id']) for row in found if row['match_type'] == 'exact_form']
+        rows = entries(term) or [row for word in re.split(r'[\s\-]+', term) if len(word) > 2 for row in entries(word)]
+        return '\n\n'.join(f"{row['kelime']}: {' '.join((row['anlam'] or '').split())[:limit]}" for row in rows[:4])
+
+    def brief(self, role, run_ids):
+        """The whole task of one agent in the target language: its text once, then the data of each run."""
+        runs = [self.load(run_id) for run_id in run_ids]
+        require(len({run['language'] for run in runs}) == 1, 'One brief serves one target language')
+        blocks = []
+        for run in runs:
+            source = run['source']
+            # An absolute path: an agent's shell may start each command in another folder.
+            values = {'tool': (ROOT / 'tools/terms.py').as_posix(), 'run': run['id'], 'term': source['term'], 'paragraph': quote(source['paragraph'])}
+            if role == 'researcher':
+                require(self.status(run) == 'research', f"{run['id']} already has a proposal")
+                values['dictionary'] = self.dictionary(source['term'], run['source_language']) or '-'
+            else:
+                packet = self.review_packet(run['id'])
+                values['digest'] = packet['digest']
+                for label in ('A', 'B'):
+                    values[label.lower()] = packet['paragraphs'][label]
+                    values['footnote_' + label.lower()] = packet['footnotes'][label] or '-'
+            blocks.append(values)
+        folder = PRODUCTION_ROOT / 'translations' / runs[0]['language']
+        return knowledge_module().fill_brief(folder, f'TERM-{role.upper()}', blocks)
 
     def review_packet(self, run_id):
         run = self.load(run_id)

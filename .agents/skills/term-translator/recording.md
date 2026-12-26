@@ -30,20 +30,22 @@ temporary payloads outside the repository.
 Replace every example value. `note` is optional; extra fields are rejected.
 When `arabic` is set, every footnote must contain it exactly. Null `reading_form`,
 `translation`, `footnote` or `paragraph` record the forms listed in
-[AGENTS.md](../../../AGENTS.md#purpose); use them as the user decides. A note guides
+[AGENTS.md](../../../AGENTS.md#purpose); use them as the user decides. `paragraph` may be null only with
+`directed`. A note guides
 translators by context and links a plural or spelling variant to its record; a record may
 hold only a note. Give B the same footnote as A when they
-share it; `results/results.md` then shows it once. Apply the [final check](SKILL.md#final-check); structural validation does not verify meaning
-or Arabic completeness.
+share it; `results/results.md` then shows it once. Check the wording against the source paragraph yourself; the tool does not verify meaning or
+Arabic completeness.
 
-Use `route: attested` for verified established usage of the same concept in the target
-language, and `route: directed` for a treatment the user dictates; both have option A alone and
-no review. Every self-translated proposal uses `compare`. Write the target-language paragraph
-once, with `{{TERM}}` at each place of the translation; the tool fills it in for A and B. Do
-not write a paragraph per option. Include necessary grammatical agreement in the translation.
-For `attested` and `directed`, give the paragraph in option A instead, or null. Record the reading form and translation
-in their base form; translators inflect both as each sentence requires.
+Use `route: attested` for a word that at least two independent works of the target language use
+for the same concept, and `route: directed` for a treatment the user dictates; both have option A alone and
+no review. Every self-translated proposal uses `compare`.
 
-The reviewer records only `A`, `B` or `none`. `none` blocks approval of that term until the
-user dictates a wording. On a
-tool error, correct the cause before retrying.
+For `attested` and `compare`, write the target-language paragraph once, at the top level, with
+`{{TERM}}` at each place of the translation; the tool fills in the translation of each option.
+Record the reading form and translation in their base form, and build the sentence so that the
+base form fits; translators inflect both later as each sentence requires.
+
+The result of submit gives `approval_digests` when the proposal needs no review. The reviewer
+records only `A`, `B` or `none`; `none` blocks approval of that term until the user dictates a
+wording. On a tool error, correct the cause before retrying.

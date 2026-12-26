@@ -10,7 +10,7 @@ from store import Store, encode, knowledge_module, require
 
 
 def load(path):
-    return json.loads(Path(path).read_text(encoding='utf-8'))
+    return json.loads(sys.stdin.read() if path == '-' else Path(path).read_text(encoding='utf-8'))
 
 
 def main(argv=None):
@@ -24,9 +24,11 @@ def main(argv=None):
     p = sub.add_parser('approved'); p.add_argument('--id', required=True)
     p = sub.add_parser('remove'); p.add_argument('--id', required=True)
     p.add_argument('--user-text-file', required=True); p.add_argument('--dry-run', action='store_true')
-    for name in ('show', 'context', 'review-packet', 'canvas', 'discard'):
+    for name in ('show', 'context', 'canvas', 'discard'):
         p = sub.add_parser(name); p.add_argument('--run', required=True)
         if name == 'context': p.add_argument('--nearby', action='store_true')
+    p = sub.add_parser('brief', help='print the whole task of a researcher or reviewer in the target language')
+    p.add_argument('--role', required=True, choices=('researcher', 'reviewer')); p.add_argument('--run', required=True, action='append')
     p = sub.add_parser('submit'); p.add_argument('--run', required=True); p.add_argument('--input', required=True)
     p = sub.add_parser('review'); p.add_argument('--run', required=True); p.add_argument('--choice', required=True)
     p.add_argument('--digest', required=True, help='the digest of the review packet compared')
@@ -47,7 +49,9 @@ def main(argv=None):
             run = store.load(args.run)
             result = dict(run, status=store.status(run), approval_digests=store.approval_digests(run))
         elif command == 'context': result = store.context(args.run, args.nearby)
-        elif command == 'review-packet': result = store.review_packet(args.run)
+        elif command == 'brief':
+            print(store.brief(args.role, args.run))
+            return 0
         elif command == 'canvas': result = {'canvas': store.canvas_refresh(args.run)}
         elif command == 'discard': result = store.discard(args.run)
         elif command == 'submit': result = store.submit(args.run, load(args.input))
@@ -66,5 +70,6 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    sys.stdin.reconfigure(encoding='utf-8')
     sys.stdout.reconfigure(encoding='utf-8')
     sys.exit(main())

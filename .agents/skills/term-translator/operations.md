@@ -33,6 +33,18 @@ Approve refuses a digest or a visible block that differs from the stored proposa
 the term and the approval text in one transaction, deletes the run file and removes the run's
 block from the canvas. The dry run writes nothing.
 
+## Unclear meaning
+
+When a researcher reports an unclear meaning, look it up before you ask the user: the paragraph's
+section (`context --run RUN_ID --nearby`), the Kavramlar Lugatı EPUB under `sources/originals/`
+when it is there, and the dictionaries (from `agentic-translate`; Lisan al-Arab headwords are
+Arabic roots):
+
+```bash
+python3 -B tools/knowledge.py --config knowledge/config.json --source-language SOURCE_LANG lugat search --query WORD --limit 20
+python3 -B tools/knowledge.py --config knowledge/config.json --source-language SOURCE_LANG lugat get --id ID
+```
+
 ## Removal
 Only after the user approves the exact list in the conversation, save their words outside the repository.
 Run `python3 -B tools/terms.py remove --id TERM_ID --user-text-file FILE --dry-run`, then without `--dry-run`; a reading form, translation or footnote prevents removal.
@@ -58,7 +70,8 @@ python3 -B tools/terms.py check
 ```
 
 List shows open runs and their status. Canvas rebuilds a run's block. Check verifies the
-shared store's structure, not research quality. Discard a run only on explicit user request.
+shared store's structure, not research quality. Discard a run only on explicit user request or when
+step 4 of the skill says so.
 
 ```bash
 python3 -B tools/terms.py discard --run RUN_ID

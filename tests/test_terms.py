@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
+import store as store_module
 import terms
 from store import PRODUCTION_ROOT, Store, knowledge_module, sha
 
@@ -185,6 +186,39 @@ class TermTests(unittest.TestCase):
         self.store.approve(run, self.digest(run), 'Keep the original alone.')
         record = self.store.approved('fixture')
         self.assertEqual((record['reading_form'], record['translation'], record['footnote']), ('fixture', None, None))
+
+    def test_brief_is_the_whole_task_and_the_review_stays_blind(self):
+        run = self.ask()['run_id']
+        folder = self.folder / 'production/translations/ro'
+        folder.mkdir(parents=True)
+        with patch.object(store_module, 'PRODUCTION_ROOT', self.folder / 'production'):
+            with self.assertRaisesRegex(ValueError, 'prepare this target language'):
+                self.store.brief('researcher', [run])
+            for role in ('researcher', 'reviewer'):
+                name = f'TERM-{role.upper()}.md'
+                (folder / name).write_text((store_module.ROOT / 'briefs' / name).read_text(encoding='utf-8'), encoding='utf-8')
+            text = self.store.brief('researcher', [run])
+            self.assertIn('Namaz ve fixture', text)
+            self.assertIn('--run ' + run, text)
+            self.assertIn('{{TERM}}', text)
+            with self.assertRaises(ValueError):
+                self.store.brief('reviewer', [run])
+            self.store.submit(run, self.content(sense='SECRET SENSE'))
+            with self.assertRaisesRegex(ValueError, 'already has a proposal'):
+                self.store.brief('researcher', [run])
+            text = self.store.brief('reviewer', [run])
+        self.assertIn(self.packet(run), text)
+        self.assertIn('Acest sens apare.', text)
+        self.assertIn('Acest înțeles apare.', text)
+        self.assertNotIn('SECRET SENSE', text)
+
+    def test_only_directed_may_leave_the_paragraph_null(self):
+        run = self.ask()['run_id']
+        option = {'label': 'A', 'translation': 'sens', 'footnote': None}
+        with self.assertRaisesRegex(ValueError, 'only directed'):
+            self.store.submit(run, self.content(route='attested', paragraph=None, options=[option]))
+        result = self.store.submit(run, self.content(route='directed', paragraph=None, options=[option]))
+        self.assertEqual(result['approval_digests']['default'], self.digest(run))
 
     def test_a_shared_footnote_is_shown_once_and_later_use_is_no_field(self):
         run = self.ask()['run_id']

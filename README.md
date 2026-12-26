@@ -34,8 +34,9 @@ If a session stops in the middle, a new session continues the same terms.
 
 ## What you approve
 
-For each new term the agent researches how the term is used in the target language, then
-writes two proposals, A and B, each with its note. A second, independent agent compares them
+For each new term a separate agent looks up how the literature of the target language names it.
+When there is an established word, you get that one proposal. When there is none, the agent
+writes two proposals, A and B, each with its note, and a second, independent agent compares them
 with the book and picks A, B or neither.
 
 Everything appears in [results/results.md](results/results.md): the paragraph from the book,
