@@ -1,8 +1,8 @@
 # Risale translation workshop
 
-The workshop repository holds two areas as Git submodules; preserve every Git history and user
-changes. The target language is a project variable: never write language-specific rules into
-tools, schemas or instructions. The accepted source languages are data in
+The workshop repository holds two areas as folders; preserve the Git history and user changes.
+The target language is a project variable: never write language-specific rules into tools,
+schemas or instructions. The accepted source languages are data in
 `agentic-translate/knowledge/config.json`. Name no model or vendor; a reviewer is a fresh
 agent of your own model.
 
@@ -18,10 +18,10 @@ when your environment has one; it loads only the tools of that role.
 
 For ordinary translation and terminology work, use the harness as provided. Such a request,
 also one to finish a translation or fix its text, does not authorize changing the harness.
-This boundary applies to the root and both submodules, including delegated work.
+This boundary applies to the root and both areas, including delegated work.
 
 Protected files are agent instructions and skills, tools, schemas, tests, CI workflows,
-shared configuration, `workshop.py`, `.gitmodules` and the submodule commit references.
+shared configuration and `workshop.py`.
 Project inputs, translations, term requests and shared-store updates through the documented
 commands remain part of the normal workflow. Language and book choices remain project data.
 
