@@ -19,7 +19,7 @@ no usual word for the concept, or when the user wants the term kept. Format of a
 
 A record keeps only the parts the user approves; each missing part is a decision:
 
-- no reading form: the equivalent alone, never the original;
+- no reading form: the equivalent alone; the original only in its footnote, when it has one;
 - no equivalent: the original alone, with its note call at the first use;
 - no footnote: no note call;
 - a note alone: guidance for the book translator, who translates by meaning.

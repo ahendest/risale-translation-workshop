@@ -87,7 +87,8 @@ def validate(content):
         for key in ('translation', 'footnote', 'paragraph'):
             text_or_null(option[key], key)
         require(content['reading_form'] or option['translation'] or content.get('note'), 'A term needs a reading form, a translation or a note')
-        require(not option['footnote'] or content['reading_form'], 'A footnote is called after the retained term; it needs a reading form')
+        require(not option['footnote'] or content['reading_form'] or option['translation'],
+                'A footnote is called after the term; it needs a reading form or a translation')
         require(option['paragraph'] or content['route'] == 'directed',
                 'Route ' + content['route'] + ' needs a paragraph with ' + TERM + '; only directed may leave it null')
         require(not (option['paragraph'] and option['translation']) or option['translation'] in option['paragraph'],

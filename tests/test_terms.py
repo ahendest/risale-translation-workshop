@@ -229,8 +229,11 @@ class TermTests(unittest.TestCase):
         self.assertNotIn('**Footnote B:**', canvas)
         with self.assertRaisesRegex(ValueError, 'Unexpected fields'):
             self.store.submit(run, dict(content, later_use='original'))
-        with self.assertRaisesRegex(ValueError, 'needs a reading form'):
-            self.store.submit(run, dict(content, reading_form=None))
+        # A translated term may have a footnote; a note alone may not.
+        self.store.submit(run, dict(content, reading_form=None))
+        bare = {'label': 'A', 'translation': None, 'footnote': 'Fixture (arab. نَفْس): nota A.'}
+        with self.assertRaisesRegex(ValueError, 'needs a reading form or a translation'):
+            self.store.submit(run, self.content(route='directed', reading_form=None, note='Guidance', paragraph=None, options=[bare]))
 
     def test_review_packet_is_blind_and_none_blocks_approval(self):
         run = self.ask()['run_id']

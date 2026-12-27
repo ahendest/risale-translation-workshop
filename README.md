@@ -1,10 +1,10 @@
-# Punctual term translation
+# 🔎 Punctual term translation
 
 This is the terminology part of the Risale translation workshop. It finds the right way to keep
 a religious or technical term of an Islamic book in another language, and it waits for your
 approval before any book uses it.
 
-## What it does for you
+## 🔑 What it does for you
 
 A concept that your language names with a usual word is simply translated; you approve the
 word once and every book uses it. Some concepts have no such word. For such a term the book
@@ -14,10 +14,11 @@ prints:
 >
 > ¹ a short, reliable note with the Arabic spelling, only at the first use in the book
 
-Later in the book the term stands alone. You can also decide that a term has no note or no
+Later in the book the term stands alone. A phrase that is translated in the text, such as a
+prayer, can have a footnote with the Arabic and its reading, so that the reader can learn it. You can also decide that a term has no note or no
 translation; the book follows that decision.
 
-## What you supply
+## 📥 What you supply
 
 The translation part of the workshop
 ([agentic-translate](https://github.com/ahendest/agentic-translate)) writes the terms that need
@@ -32,7 +33,7 @@ translation agent gives you the exact message to paste. It takes every
 waiting term, continues with terms that arrive while it works, and stops when none is left.
 If a session stops in the middle, a new session continues the same terms.
 
-## What you approve
+## 🙋 What you approve
 
 For each new term a separate agent looks up how the literature of the target language names it.
 When there is an established word, you get that one proposal. When there is none, the agent
@@ -51,13 +52,13 @@ source and target language reuses it; its block disappears from `results/results
 To change an approved term later, ask the agent to reconsider it. The same research, review
 and approval steps apply.
 
-## Reference books
+## 📚 Reference books
 
 The research can use the Kavramlar Lugatı EPUB. Books are not part of this repository: place
 your own copy under `sources/originals/`. [sources/manifest.json](sources/manifest.json) names
 the expected file and its checksum.
 
-## More
+## 🔗 More
 
 - [AGENTS.md](AGENTS.md): the agents' instructions, commands and checks.
 - [CHANGELOG.md](CHANGELOG.md) and [LICENSE](LICENSE) (MIT).
