@@ -67,7 +67,7 @@ SELECT id, sense FROM terms WHERE sense LIKE '%WORD%';
 
 ## Retrieve records
 
-Run from the repository root; replace uppercase arguments. Every command names its store with
+Run from the `agentic-translate` folder; replace uppercase arguments. Every command names its store with
 `--source-language`. Lists and searches are paginated with `--limit 1–20` and `--cursor`.
 
 ```bash

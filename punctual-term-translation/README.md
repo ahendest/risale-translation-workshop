@@ -21,7 +21,7 @@ translation; the book follows that decision.
 ## 📥 What you supply
 
 The translation part of the workshop
-([agentic-translate](https://github.com/ahendest/agentic-translate)) writes the terms that need
+([agentic-translate](../agentic-translate/README.md)) writes the terms that need
 a decision into `results/requested-terms.md`, each with its place in the book, for example:
 
 ```text

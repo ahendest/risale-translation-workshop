@@ -3,7 +3,6 @@
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -35,20 +34,6 @@ def knowledge(source, *args):
         return json.loads(result.stdout)
     except ValueError:
         return {'ok': False, 'error': {'message': (result.stderr or result.stdout).strip()[-300:]}}
-
-
-def areas():
-    missing = [area for area in (TRANSLATE, TERMS) if not (area / 'AGENTS.md').is_file()]
-    if missing:
-        # Only missing areas: an update of an existing area would move it to the pinned commit.
-        if not shutil.which('git'):
-            problems.append('Git is not installed; install Git and run this again')
-            return False
-        result = run(['git', 'submodule', 'update', '--init', *(a.name for a in missing)], ROOT)
-        if result.returncode:
-            problems.append('Could not download the workshop parts: ' + result.stderr.strip()[-300:])
-            return False
-    return True
 
 
 def set_aside(db):
@@ -225,7 +210,7 @@ def work(config):
 def main():
     if sys.version_info < (3, 11):
         problems.append('Python 3.11 or newer is required; this is ' + sys.version.split()[0])
-    elif areas():
+    else:
         for folder in FOLDERS:
             folder.mkdir(parents=True, exist_ok=True)
         config = json.loads((TRANSLATE / 'knowledge/config.json').read_text(encoding='utf-8'))

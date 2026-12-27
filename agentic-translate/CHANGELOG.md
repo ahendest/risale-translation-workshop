@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- This area is now a folder of the risale-translation-workshop repository, with its full history.
 - A term that is translated in the text can have a footnote, called at its first use. The brief
   offers it there; the validator demands it by the first unit whose source holds the term, once,
   unaltered and attached to the text.

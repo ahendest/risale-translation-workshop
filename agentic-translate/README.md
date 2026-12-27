@@ -26,7 +26,7 @@ verses, are copied exactly as printed.
 Some words must not be flattened into a general word: the name of a ritual prayer is not just
 "prayer". When the translation meets such a term for the first time, it asks the terminology
 part of the workshop,
-[punctual-term-translation](https://github.com/ahendest/punctual-term-translation). There you
+[punctual-term-translation](../punctual-term-translation/README.md). There you
 read the established word, or two proposals when there is none, and approve the exact wording.
 A term that is translated in the text can also have a footnote with the original, for example a
 prayer that the reader may want to learn. Approved wording is

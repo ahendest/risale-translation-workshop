@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- This area is now a folder of the risale-translation-workshop repository, with its full history.
 - A footnote needs a reading form or a translation; before, it needed a reading form.
 - `briefs/` holds the master texts of the researcher and the reviewer.
 - A word counts as established only when at least two independent works use it.

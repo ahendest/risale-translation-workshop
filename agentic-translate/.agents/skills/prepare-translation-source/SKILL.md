@@ -14,7 +14,7 @@ unless the user names it.
 
 ## EPUB
 
-Run the `preparation_command` that prepare returned, from the repository root:
+Run the `preparation_command` that prepare returned, from the `agentic-translate` folder:
 
 ```bash
 python3 -B tools/prepare_epub.py --epub "SOURCE_EPUB" --book BOOK_ID

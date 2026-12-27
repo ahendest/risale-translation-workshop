@@ -18,7 +18,7 @@ terminal that the agent uses.
 **1. Get the workshop** 📦
 
 ```bash
-git clone --recurse-submodules https://github.com/ahendest/risale-translation-workshop.git
+git clone https://github.com/ahendest/risale-translation-workshop.git
 ```
 
 **2. Open your agent in the `risale-translation-workshop` folder and say hello** 👋
@@ -102,8 +102,8 @@ For a PDF, a scan, or a book written entirely in Arabic, read
 
 ## 🔒 What stays on your computer
 
-Your book files, translations, editions and approved terms are never stored in these
-repositories. The workshop starts with no terms; the ones you approve are your own.
+Your book files, translations, editions and approved terms are never stored in this
+repository. The workshop starts with no terms; the ones you approve are your own.
 
 Your AI agent does receive the text it works on. How it treats that text depends on the agent you
 use.
