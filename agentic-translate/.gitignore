@@ -1,0 +1,25 @@
+tmp/
+data/
+__pycache__/
+*.py[cod]
+
+# Books are never tracked: originals, prepared sources, translations and editions stay local.
+/Book-original-sources/
+/sources/
+/translations/
+/output/
+
+# Your own settings: the model call that edits a unit
+/local.json
+
+# The shared store is built by the workshop's workshop.py
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite.old-*
+
+# Downloaded dictionaries and the local text copy of your own approved terms
+/knowledge/sources/downloads/
+/knowledge/*.jsonl
+/knowledge/*.jsonl.old
+/knowledge/sources/legacy-records.json
