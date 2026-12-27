@@ -116,6 +116,32 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'Unapproved or altered editorial footnote evliya'):
             self.run_scope('001-002')
 
+    def test_translated_term_with_a_footnote_has_its_note_once_from_the_first_unit(self):
+        with self.store.write() as connection:
+            self.store.put_term(connection, {'id': 'dua', 'language': 'ro', 'source_language': 'tr', 'source_form': 'dua', 'reading_form': None,
+                                             'translation': 'rugă', 'arabic': 'دُعَاء', 'footnote': 'دُعَاء (dua)', 'sense': 'supplication',
+                                             'note': None, 'approval': 'Fixture', 'approved_at': '2026-12-27'})
+        self.save('segments/002-b.md', '## b\nDua ve namazlar.\n')
+        self.save('segments/003-c.md', '## c\nDualar.\n')
+        third = '## c\nRugile.\n'
+        good = '## b\n„Ruga”[^dua] și namazurile.\n\n[^dua]: دُعَاء (dua)\n'
+        self.save('translation/002-b.ro.md', good)
+        self.save('translation/003-c.ro.md', third)
+        self.assertEqual(self.run_scope('001-003'), 0)
+        self.assertEqual(self.run_scope('003-003'), 0)
+        for unit, text, message in (
+                ('002-b', '## b\nRuga și namazurile.\n', 'Missing footnote of a translated term: dua in 002-b.ro.md'),
+                ('002-b', good.replace('”[^dua]', '” [^dua]'), 'not attached to its term: dua'),
+                ('002-b', good.replace('(dua)', '(dova)'), 'Unapproved or altered editorial footnote dua'),
+                ('002-b', good.replace('\n[^dua]: دُعَاء (dua)\n', ''), 'called and defined in the same unit'),
+                ('003-c', '## c\nRugile[^dua].\n\n[^dua]: دُعَاء (dua)\n', 'defined and called once in the book: dua')):
+            with self.subTest(message):
+                self.save('translation/002-b.ro.md', good)
+                self.save('translation/003-c.ro.md', third)
+                self.save(f'translation/{unit}.ro.md', text)
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.run_scope('001-003')
+
     def test_note_call_holding_another_term_id_is_not_a_term_use(self):
         with self.store.write() as connection:
             self.store.put_term(connection, {'id': 'namaz-i-cuma', 'language': 'ro', 'source_language': 'tr', 'source_form': 'namaz-ı cuma',

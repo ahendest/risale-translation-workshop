@@ -249,6 +249,13 @@ class TranslationTests(unittest.TestCase):
         self.term(translation=None, footnote=None)
         _, bare = self.cli('read', '--project', t.relative(self.manifest), '--unit', '002-two')
         self.assertFalse(bare['result']['known_terms'][0]['first_use'])
+        # A translated term with a footnote: its first use stays open until an earlier unit calls the note.
+        self.term(reading_form=None, footnote='Nota.')
+        _, open_use = self.cli('read', '--project', t.relative(self.manifest), '--unit', '002-two')
+        self.assertEqual((open_use['result']['known_terms'][0]['first_use'], open_use['result']['known_terms'][0]['footnote']), (True, 'Nota.'))
+        self.save('translations/ro/book/translation/001-one.ro.md', '## text/one.xhtml\nRugăciunea rituală[^namaz].\n\n[^namaz]: Nota.\n')
+        _, closed = self.cli('read', '--project', t.relative(self.manifest), '--unit', '002-two')
+        self.assertEqual((closed['result']['known_terms'][0]['first_use'], closed['result']['known_terms'][0]['footnote']), (False, None))
         # A project without a translation route still reads its units.
         manifest = json.loads(self.manifest.read_text(encoding='utf-8'))
         del manifest['translation']

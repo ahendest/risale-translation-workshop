@@ -8,7 +8,8 @@ Each source unit `NNN-name.md` has the target file `NNN-name.<language>.md`.
 
 A term's first use is read from the translation itself: in book order, the first retained
 occurrence of an approved term carries its parenthetical equivalent and footnote call, and the
-book defines that note once. Later occurrences are the term alone, without a parenthetical. A term ID is a footnote ID
+book defines that note once. Later occurrences are the term alone, without a parenthetical. A translated term with a
+footnote has no retained form to find: its note is due by the first unit whose source holds the term. A term ID is a footnote ID
 that names an approved term; other footnotes are author notes. A verse note, which
 `translation.py verses` writes, reads as the Quran label of the target language and the reference.
 """
@@ -26,7 +27,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from knowledge import APOSTROPHES, load_project_terms, unit_files, unit_number, unit_range  # noqa: E402
+from knowledge import APOSTROPHES, Knowledge, load_project_terms, unit_files, unit_number, unit_range  # noqa: E402
 from quran import PREFIX as QURAN_PREFIX, expected_note  # noqa: E402
 
 PENDING_TERM_RE = re.compile(r"\{\{TERM:")
@@ -167,6 +168,9 @@ def check_editorial_footnotes(text: str, path: Path, terms: dict, noted: set[str
             attached.add((after, identifier))
         noted.add(identifier)
     for call in calls:
+        if not terms[call.group(1)]["reading"] and prose[:call.start()][-1:].strip():
+            attached.add((call.start(), call.group(1)))
+            noted.add(call.group(1))
         if (call.start(), call.group(1)) not in attached:
             raise RuntimeError(f"Terminology reference is not attached to its term: {call.group(1)} in {path.name}")
     return prose
@@ -234,6 +238,14 @@ def main(argv=None) -> int:
     terms = load_project_terms(project, REPO_ROOT)
     config = json.loads((REPO_ROOT / project.get("knowledge", "knowledge/config.json")).read_text(encoding="utf-8"))
     quran_label = config.get("quran", {}).get("label", {}).get(language)
+    # The terms with a footnote but no retained form, by the source unit that holds them.
+    due: dict[str, set[str]] = {}
+    if any(term["body"] and not term["reading"] for term in terms.values()):
+        store = Knowledge(REPO_ROOT / project["knowledge"], project["source_language"])
+        manifest = dict(project, prepared_source=str(REPO_ROOT / project["prepared_source"]))
+        for hit in store.scan(manifest, args.units):
+            if terms[hit["id"]]["body"] and not terms[hit["id"]]["reading"]:
+                due.setdefault(Path(hit["path"]).name, set()).add(hit["id"])
     definitions, references = Counter(), Counter()
     noted: set[str] = set()
     notes = 0
@@ -260,6 +272,9 @@ def main(argv=None) -> int:
                                        f"with: python3 -B tools/translation.py verses --project PROJECT_JSON")
         text = PLACEHOLDER_RE.sub(lambda match: " " * len(match.group()), text)
         prose = check_editorial_footnotes(text, target, terms, noted, definitions, references)
+        if target in scope and due.get(source.name, set()) - noted:
+            raise RuntimeError(f"Missing footnote of a translated term: {', '.join(sorted(due[source.name] - noted))} in {target.name}; "
+                               f"if the source word is another word, report it and attach no note")
         if script and target in scope:
             check_verbatim(source.read_text(encoding="utf-8"), prose, script, target.name)
 

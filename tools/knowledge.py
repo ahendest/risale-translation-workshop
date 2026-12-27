@@ -205,14 +205,15 @@ def required(record, fields):
 
 def validate_term(r):
     required(r,['id','language','source_language','source_form','sense','approval','approved_at'])
+    if 'reading_form' not in r: fail('missing_data','Missing field: reading_form (null for a term that is translated)')
     # A missing reading form, translation or footnote is a decision, not an error.
     for field in ('reading_form','translation','arabic','footnote','note'):
         if r.get(field) is not None and not (isinstance(r[field],str) and r[field].strip()):
             fail('invalid_record',f'{field} must be text or null',2)
     if not (r.get('reading_form') or r.get('translation') or r.get('note')):
         fail('invalid_record','A term needs a reading form, a translation or a note',2)
-    if r.get('footnote') and not r.get('reading_form'):
-        fail('invalid_record','A footnote is called after the retained term; it needs a reading form',2)
+    if r.get('footnote') and not (r.get('reading_form') or r.get('translation')):
+        fail('invalid_record','A footnote is called after the term; it needs a reading form or a translation',2)
     unknown=set(r)-set(TERM_FIELDS)
     if unknown: fail('invalid_record',f'Unknown term fields: {sorted(unknown)}',2)
     if not re.fullmatch(r'[\w-]+',r['id']): fail('invalid_record','Term ID must be usable as a footnote ID',2)

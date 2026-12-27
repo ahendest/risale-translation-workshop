@@ -169,7 +169,8 @@ def term_request(project_path, term, location):
 
 
 def used_before(data, number, terms):
-    """The retained terms that the translated units before this one already hold, as the validator reads them."""
+    """The terms whose first use the translated units before this one already hold, as the validator reads them:
+    a retained term by its form, a translated one by its note call."""
     used = set()
     if not data.get('translation'):
         return used
@@ -180,14 +181,15 @@ def used_before(data, number, terms):
             for start, end, _, _ in reversed(list(validate_translation.note_blocks(text, terms))):
                 text = text[:start] + text[end:]
             used.update(identifier for _, _, identifier in validate_translation.retained_occurrences(text, terms))
+            used.update(i for i in validate_translation.NOTE_ID_RE.findall(text) if i in terms and not terms[i]['reading'])
     return used
 
 
 def known_terms(data, unit_path):
     """The first occurrence in one unit of each approved term, in any inflection, with its approved wording and
     without a whole glossary. `first_use` tells whether the unit holds the first use that the validator demands:
-    a retained term with an equivalent or a footnote that no earlier translated unit holds; the footnote is
-    given only then."""
+    a term with a footnote, or a retained term with an equivalent, that no earlier translated unit holds; the
+    footnote is given only then."""
     require(data.get('knowledge'), 'No terminology route for this project')
     number = knowledge.unit_number(unit_path)
     found = {}
@@ -200,7 +202,7 @@ def known_terms(data, unit_path):
         used = used_before(data, number, knowledge.load_project_terms(data, ROOT))
         for identifier, hit in found.items():
             record = records[identifier]
-            first = bool(record['reading_form'] and (record['translation'] or record['footnote'])) and identifier not in used
+            first = bool(record['footnote'] or (record['reading_form'] and record['translation'])) and identifier not in used
             hit.update(reading_form=record['reading_form'], translation=record['translation'], note=record['note'],
                        first_use=first, footnote=record['footnote'] if first else None)
     return sorted(found.values(), key=lambda hit: (hit['line'], hit['id']))

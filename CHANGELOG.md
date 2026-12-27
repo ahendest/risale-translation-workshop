@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A term that is translated in the text can have a footnote, called at its first use. The brief
+  offers it there; the validator demands it by the first unit whose source holds the term, once,
+  unaltered and attached to the text.
 - The editor receives numbered paragraphs and returns only those it changed, each one whole. A
   paragraph that comes back broken keeps its draft; an answer with unknown, repeated or missing
   numbers changes nothing. `edit` reports `lines_kept_as_draft`.

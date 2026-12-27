@@ -220,6 +220,10 @@ class KnowledgeTests(unittest.TestCase):
         for bad in (dict(self.term,status='approved'),{f:v for f,v in self.term.items() if f!='reading_form'},dict(self.term,footnote=' ')):
             with self.assertRaises(k.KnowledgeError):
                 with self.store.write() as c: self.store.put_term(c,bad)
+        # A translated term may have a footnote; a note alone may not.
+        with self.store.write() as c: self.store.put_term(c,dict(self.term,reading_form=None))
+        with self.assertRaises(k.KnowledgeError):
+            with self.store.write() as c: self.store.put_term(c,dict(self.term,reading_form=None,translation=None,note='Guidance'))
         # A term without a note stores footnote null.
         with self.store.write() as c: self.store.put_term(c,dict(self.term,footnote=None))
         self.assertIsNone(self.store.term_get('namaz')['footnote'])
