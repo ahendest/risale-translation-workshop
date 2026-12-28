@@ -16,7 +16,7 @@ temporary payloads outside the repository.
 {
   "sense": "Meaning of the term in the located paragraph",
   "route": "compare",
-  "reading_form": "Retained term in the target language's reading form, or null",
+  "reading_form": null,
   "arabic": "Complete Arabic expression, or null when the term has no Arabic origin",
   "note": null,
   "paragraph": "Target-language paragraph with {{TERM}} in place of the equivalent",
@@ -27,7 +27,9 @@ temporary payloads outside the repository.
 }
 ```
 
-Replace every example value. `note` is optional; extra fields are rejected.
+Replace every example value. When the user keeps the original, use route `directed` with
+`reading_form`, the term in the target language's spelling, and a null `translation`; a record with
+both is refused. `note` is optional; extra fields are rejected.
 When `arabic` is set, every footnote must contain it exactly. Null `reading_form`,
 `translation`, `footnote` or `paragraph` record the forms listed in
 [AGENTS.md](../../../AGENTS.md#purpose); use them as the user decides. `paragraph` may be null only with

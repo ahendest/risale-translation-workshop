@@ -37,11 +37,16 @@ refusal goes to the user. The target language must be ready:
    returns `preparation_required` after a PDF report, start a fresh preparation agent to
    continue. Tell the user what blocks a stopped preparation. `available` confirms
    existence, not extraction quality.
-2. List the units with cursor continuation:
+2. List the unfinished units, also after an interruption or a compaction:
 
    ```bash
-   python3 -B tools/translation.py segments --project PROJECT_JSON --limit 10
+   python3 -B tools/translation.py segments --project PROJECT_JSON --open
    ```
+
+   `next` is what a unit needs now: `translate`, `edit` (step 3), `review` (step 4) or `terms`
+   (step 5). Go by it, never by the existence of a file, and finish started units first. When a
+   translated book has no `progress.json`, ask the user which units are finished before you edit
+   any, and record those with `mark` as `edited`, then `reviewed`.
 
    Translate in book order. Give each unit to a fresh **segment-translator** of your own
    model, one unit at a time, so first uses and the reviewer's comparison follow the book:
@@ -70,11 +75,21 @@ refusal goes to the user. The target language must be ready:
    tools, instruction files, memory or settings.
 4. While the next unit is translated, give the edited unit to a fresh
    **translation-reviewer** of your own model: the same command with `--role reviewer`. A unit with term
-   placeholders waits for its terms: do not review it yet.
+   placeholders waits for its terms: do not review it yet. Record a review only when the
+   reviewer's report says that the check passed:
+
+   ```bash
+   python3 -B tools/translation.py mark --project PROJECT_JSON --unit UNIT_ID --stage reviewed
+   ```
+
+   Before a reviewed unit is translated anew, mark it `draft`.
 5. Append the term requests from the translators' and reviewers' reports, one
    `term (source-segment.md:line)` per line, to
-   `../punctual-term-translation/results/requested-terms.md`; the terminology area resolves
-   it. When approved wording arrives, give each waiting unit to a fresh reviewer, which
+   `../punctual-term-translation/results/requested-terms.md`. Ask the user about the new terms
+   in one short message: translate by meaning, keep the original, their own wording, or
+   research. Add each decision to its line; a term without one is researched. Then resolve the
+   requests in this conversation as [the terminology area](../../../../punctual-term-translation/AGENTS.md)
+   describes. When they are resolved, give each waiting unit to a fresh reviewer, which
    completes its placeholders and reviews it. When the user changes an approved term, give
    the units that hold it to a fresh reviewer with `--scope "CORRECTION"`. Do both in book
    order.

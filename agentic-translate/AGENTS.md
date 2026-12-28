@@ -10,8 +10,8 @@ do not start translation.
 their shared term rules, and editor (SOUL). A command prints each agent's whole task, and it reads
 no other instruction: the translator's from the master, the others' from the version in the
 target language, `translations/TARGET_LANG/`. Change a rule of the text only in its master, then renew each language with the
-[session-start](../.agents/skills/session-start/SKILL.md) steps. The user decides requested
-terms in the terminology area; proposals and lexical matches approve no wording.
+[session-start](../.agents/skills/session-start/SKILL.md) steps. Only the user
+approves a term's wording; proposals and lexical matches approve none.
 
 ## Always do
 
@@ -31,8 +31,7 @@ terms in the terminology area; proposals and lexical matches approve no wording.
 
 ## Never do
 
-- Alter verbatim quotations, invent terminology/footnotes, collect term approval here or
-  silently fall back when the shared store fails.
+- Alter verbatim quotations, invent terminology/footnotes or silently fall back when the shared store fails.
 - Bulk-index book text, databases or agent reasoning into technical caches.
 - Create routine reports, mandatory segment notes, hooks, dashboards, validation frameworks
   or extra quality agents.

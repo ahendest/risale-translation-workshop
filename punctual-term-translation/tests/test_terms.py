@@ -41,7 +41,7 @@ class TermTests(unittest.TestCase):
         return self.store.ask(term, self.at, **options)
 
     def content(self, **changes):
-        value = {'sense': 'Test anlamı', 'route': 'compare', 'reading_form': 'fixture',
+        value = {'sense': 'Test anlamı', 'route': 'compare', 'reading_form': None,
                  'arabic': 'نَفْس', 'note': None,
                  'options': [{'label': 'A', 'translation': 'sens', 'footnote': 'Fixture (arab. نَفْس): nota A.', 'paragraph': 'Acest sens apare.'},
                              {'label': 'B', 'translation': 'înțeles', 'footnote': 'Fixture (arab. نَفْس): nota B.', 'paragraph': 'Acest înțeles apare.'}]}
@@ -181,7 +181,7 @@ class TermTests(unittest.TestCase):
     def test_directed_treatment_keeps_missing_parts_as_decisions(self):
         run = self.ask()['run_id']
         option = {'label': 'A', 'translation': None, 'footnote': None, 'paragraph': None}
-        self.store.submit(run, self.content(route='directed', options=[option], arabic=None))
+        self.store.submit(run, self.content(route='directed', reading_form='fixture', options=[option], arabic=None))
         self.assertEqual(self.store.status(self.store.load(run)), 'ready_for_approval')
         self.store.approve(run, self.digest(run), 'Keep the original alone.')
         record = self.store.approved('fixture')
@@ -229,8 +229,10 @@ class TermTests(unittest.TestCase):
         self.assertNotIn('**Footnote B:**', canvas)
         with self.assertRaisesRegex(ValueError, 'Unexpected fields'):
             self.store.submit(run, dict(content, later_use='original'))
+        with self.assertRaisesRegex(ValueError, 'never stand together'):
+            self.store.submit(run, dict(content, reading_form='fixture'))
         # A translated term may have a footnote; a note alone may not.
-        self.store.submit(run, dict(content, reading_form=None))
+        self.store.submit(run, content)
         bare = {'label': 'A', 'translation': None, 'footnote': 'Fixture (arab. نَفْس): nota A.'}
         with self.assertRaisesRegex(ValueError, 'needs a reading form or a translation'):
             self.store.submit(run, self.content(route='directed', reading_form=None, note='Guidance', paragraph=None, options=[bare]))
@@ -281,7 +283,7 @@ class TermTests(unittest.TestCase):
         record = self.store.approved('fixture')
         self.assertEqual((record['translation'], record['footnote'], record['arabic'], record['approval']),
                          ('înțeles', 'Fixture (arab. نَفْس): nota B.', 'نَفْس', 'Approved B exactly.'))
-        self.assertEqual((record['source_form'], record['reading_form']), ('fixture', 'fixture'))
+        self.assertEqual((record['source_form'], record['reading_form']), ('fixture', None))
         self.assertFalse(self.store.path(run).exists())
         self.assertNotIn(run, self.store.canvas.read_text(encoding='utf-8'))
         self.assertEqual(self.ask()['state'], 'approved')

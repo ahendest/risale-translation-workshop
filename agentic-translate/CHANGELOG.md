@@ -3,6 +3,12 @@
 ## Unreleased
 
 - This area is now a folder of the risale-translation-workshop repository, with its full history.
+- The coordinator asks about new terms and resolves them in the same conversation.
+- A kept original is written alone, also at its first use; the form `term (equivalent)` is gone. The
+  validator refuses it, and the brief gives no translation for a kept original.
+- `progress.json` beside each project records which units are edited and reviewed. `segments` shows
+  each unit's `next` step, `--open` only the unfinished ones; `mark` records a stage. `edit` refuses a
+  reviewed unit.
 - A term that is translated in the text can have a footnote, called at its first use. The brief
   offers it there; the validator demands it by the first unit whose source holds the term, once,
   unaltered and attached to the text.

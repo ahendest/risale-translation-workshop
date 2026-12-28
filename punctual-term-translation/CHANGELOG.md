@@ -3,6 +3,10 @@
 ## Unreleased
 
 - This area is now a folder of the risale-translation-workshop repository, with its full history.
+- The translation coordinator resolves requested terms in its own conversation; a separate session is optional.
+- A term is translated or keeps its original, never both: `submit` refuses a reading form with a
+  translation. Without a usual word, the researcher proposes short renderings whose footnote holds the
+  original; only the user keeps an original in the text.
 - A footnote needs a reading form or a translation; before, it needed a reading form.
 - `briefs/` holds the master texts of the researcher and the reviewer.
 - A word counts as established only when at least two independent works use it.

@@ -38,8 +38,8 @@ its language and the language you want. For example:
 
 > Translate my-book.epub from Turkish into French.
 
-💡 **One task per session.** Use one session for the translation and another for the terms. When it
-is time to switch, the agent gives you a short message to paste into the new session.
+💡 **One conversation is enough.** When a new term comes up, the agent asks you there: translate it
+by meaning, keep the original, give your own wording, or have it researched.
 
 ## 🧭 How a book moves through the workshop
 
@@ -72,7 +72,7 @@ you choose:
 | The term | In the text | In the footnote, at the first use only |
 | --- | --- | --- |
 | 🟢 Your language has a usual word for it | the translation | usually nothing |
-| 🟡 Your language has no word for it | the original, with its translation in parentheses the first time and alone later | the Arabic spelling and a short explanation |
+| 🟡 Your language has no word for it | a short translation, or the original alone when you prefer it | the original, its Arabic spelling and a short explanation |
 | 🔵 A set phrase, such as a prayer, that the reader may want to learn | the translation | the Arabic and how to read it |
 
 An example of the last one:
@@ -111,9 +111,10 @@ use.
 ## 🛡️ Agents do not change the rules
 
 During translation and term work, the [agent rules](AGENTS.md#harness-protection) tell the agents
-to leave the workshop's own instructions, tools and checks alone. A change needs your explicit
-request. When a target language really needs one, the agent proposes it to you, and an independent
-reviewer agent checks it first. These are instructions for agents; they do not stop a person with
+to leave the workshop's own instructions, tools and checks alone. To change them, open a new
+session and begin with "You are the harness engineer". That agent proposes each change and builds
+it after your yes. When a target language really needs a change, an independent reviewer agent
+checks it first. These are instructions for agents; they do not stop a person with
 write access.
 
 ## 📜 Licence

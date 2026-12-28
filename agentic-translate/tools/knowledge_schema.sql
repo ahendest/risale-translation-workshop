@@ -11,7 +11,7 @@ CREATE VIRTUAL TABLE lugat_fts USING fts5(id UNINDEXED, body, tokenize='unicode6
 -- A record serves one source language and one target language (language).
 -- The term ID is also the footnote ID in book text. NULL reading_form: the original is not kept,
 -- only the equivalent is written. NULL translation: the original is kept alone. NULL footnote:
--- no note. After its first use a retained term is written alone.
+-- no note. A retained term is always written alone.
 CREATE TABLE terms (
   id TEXT PRIMARY KEY,
   language TEXT NOT NULL,

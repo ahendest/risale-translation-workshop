@@ -8,15 +8,12 @@ approval before any book uses it.
 
 A concept that your language names with a usual word is simply translated; you approve the
 word once and every book uses it. Some concepts have no such word. For such a term the book
-prints:
+prints a short translation, and a footnote at its first use gives the original, its Arabic spelling
+and a short explanation. When you want the original itself in the text, it stands there alone, and
+the footnote explains it. The two never stand side by side.
 
-> the original term (its approved translation)¹
->
-> ¹ a short, reliable note with the Arabic spelling, only at the first use in the book
-
-Later in the book the term stands alone. A phrase that is translated in the text, such as a
-prayer, can have a footnote with the Arabic and its reading, so that the reader can learn it. You can also decide that a term has no note or no
-translation; the book follows that decision.
+A phrase such as a prayer can have a footnote with the Arabic and its reading, so that the reader can
+learn it. You can also decide that a term has no note; the book follows that decision.
 
 ## 📥 What you supply
 
@@ -28,8 +25,8 @@ a decision into `results/requested-terms.md`, each with its place in the book, f
 TERM (sources/my-book/segments/004-chapter.md:12)
 ```
 
-Open an agent in the workshop folder and tell it to start as the term translator; the
-translation agent gives you the exact message to paste. It takes every
+The translation agent resolves them with you in the same conversation. For a long list you can
+also open a separate session and tell the agent to start as the term translator. It takes every
 waiting term, continues with terms that arrive while it works, and stops when none is left.
 If a session stops in the middle, a new session continues the same terms.
 

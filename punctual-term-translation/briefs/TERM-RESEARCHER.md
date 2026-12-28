@@ -10,8 +10,9 @@ which TARGET LANGUAGE names the concept below, as used in its paragraph.
   take it and stop.
 - Otherwise propose two good, different renderings, A and B.
 - The usual word stands alone: no original form, no footnote. Only when no usual word exists,
-  keep the original, spelled so that a reader of TARGET LANGUAGE pronounces it correctly, with a
-  footnote of one or two sentences that holds the full Arabic expression.
+  propose short renderings with a footnote of one or two sentences that begins with the original,
+  spelled so that a reader of TARGET LANGUAGE pronounces it correctly, and holds the full Arabic
+  expression.
 - When there are several terms, give each a different word.
 - Write Allah for God. Add no meaning that the paragraph does not have.
 
@@ -19,7 +20,7 @@ Save the result with the command under the term. Fields:
 
 - `sense`: the meaning in this paragraph, in TARGET LANGUAGE;
 - `route`: `attested` for an established word, with option A alone; `compare` for A and B;
-- `reading_form`: the kept original, or null;
+- `reading_form`: null; only the user decides to keep an original;
 - `arabic`: the full Arabic expression, or null;
 - `paragraph`: the paragraph in TARGET LANGUAGE, with `{{TERM}}` where the word stands, in a
   sentence that takes its base form;

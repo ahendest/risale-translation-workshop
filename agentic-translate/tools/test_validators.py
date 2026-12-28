@@ -12,7 +12,7 @@ import validate_translation
 ROOT = Path(__file__).resolve().parents[1]
 QUOTE = 'بِسْمِ اللّهِ الرَّحْمٰنِ'
 NOTE = 'Namaz (arab. ṣalāt, صَلَاة): rugăciunea rituală.'
-FIRST = f'## a\nNamazul (rugăciunea)[^namaz] începe cu {QUOTE}.\n\n[^namaz]: {NOTE}\n'
+FIRST = f'## a\nNamazul[^namaz] începe cu {QUOTE}.\n\n[^namaz]: {NOTE}\n'
 # A later use is the term alone.
 SECOND = '## b\nNamazurile urmează.\n'
 
@@ -32,7 +32,7 @@ class ValidatorTests(unittest.TestCase):
         store.init()
         with store.write() as connection:
             store.put_term(connection, {'id': 'namaz', 'language': 'ro', 'source_language': 'tr', 'source_form': 'namaz', 'reading_form': 'namaz',
-                                        'translation': 'rugăciune', 'arabic': 'صَلَاة', 'footnote': NOTE, 'sense': 'ritual prayer',
+                                        'translation': None, 'arabic': 'صَلَاة', 'footnote': NOTE, 'sense': 'ritual prayer',
                                         'note': None, 'approval': 'Fixture', 'approved_at': '2026-10-25'})
         self.project = self.save('project.json', json.dumps({
             'id': 'ro-book', 'source_language': 'tr', 'target_language': 'ro', 'prepared_source': relative(self.root / 'segments'),
@@ -99,20 +99,24 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'Waiting terminology placeholder'):
             self.run_scope('001-002')
 
-    def test_term_without_footnote_has_its_equivalent_at_the_first_use_only(self):
+    def test_a_kept_original_never_has_its_translation_beside_it(self):
         with self.store.write() as connection:
             self.store.put_term(connection, {'id': 'evliya', 'language': 'ro', 'source_language': 'tr', 'source_form': 'evliya', 'reading_form': 'evliya',
-                                             'translation': 'prieteni', 'arabic': None, 'footnote': None, 'sense': 'saints',
+                                             'translation': None, 'arabic': None, 'footnote': None, 'sense': 'saints',
                                              'note': None, 'approval': 'Fixture', 'approved_at': '2026-10-28'})
-        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și evliya (prieteni) urmează, iar evliya rămân'))
+        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și evliya urmează, iar evliya rămân'))
         self.assertEqual(self.run_scope('001-002'), 0)
-        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și evliya urmează'))
-        with self.assertRaisesRegex(RuntimeError, 'Missing parenthetical equivalent at the first use of evliya'):
+        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și evliya (prieteni) urmează'))
+        with self.assertRaisesRegex(RuntimeError, 'Parenthetical after evliya'):
             self.run_scope('001-002')
-        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și evliya (prieteni) urmează, iar evliya (prieteni) rămân'))
-        with self.assertRaisesRegex(RuntimeError, 'Parenthetical after the first use of evliya'):
+        self.save('translation/002-b.ro.md', '## b\nNamazurile (rugăciunea) urmează.\n')
+        with self.assertRaisesRegex(RuntimeError, r'Parenthetical after namaz: Namazurile \(rugăciunea\) in 002-b.ro.md'):
             self.run_scope('001-002')
-        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și evliya (prieteni) urmează') + '\n[^evliya]: Nota.\n')
+        self.save('translation/001-a.ro.md', FIRST.replace('Namazul[', 'Namazul (rugăciunea)['))
+        with self.assertRaisesRegex(RuntimeError, 'Parenthetical after namaz'):
+            self.run_scope('001-002')
+        self.save('translation/001-a.ro.md', FIRST)
+        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și evliya urmează') + '\n[^evliya]: Nota.\n')
         with self.assertRaisesRegex(RuntimeError, 'Unapproved or altered editorial footnote evliya'):
             self.run_scope('001-002')
 
@@ -145,37 +149,28 @@ class ValidatorTests(unittest.TestCase):
     def test_note_call_holding_another_term_id_is_not_a_term_use(self):
         with self.store.write() as connection:
             self.store.put_term(connection, {'id': 'namaz-i-cuma', 'language': 'ro', 'source_language': 'tr', 'source_form': 'namaz-ı cuma',
-                                             'reading_form': 'namaz-i cuma', 'translation': 'rugăciunea de vineri', 'arabic': None,
+                                             'reading_form': 'namaz-i cuma', 'translation': None, 'arabic': None,
                                              'footnote': 'Nota.', 'sense': 'Friday prayer', 'note': None,
                                              'approval': 'Fixture', 'approved_at': '2026-10-30'})
         self.save('translation/001-a.ro.md', FIRST.replace(
-            'Namazul (rugăciunea)[^namaz]', 'Namaz-i cuma (rugăciunea de vineri)[^namaz-i-cuma], apoi Namazul (rugăciunea)[^namaz]')
+            'Namazul[^namaz]', 'Namaz-i cuma[^namaz-i-cuma], apoi Namazul[^namaz]')
             + '[^namaz-i-cuma]: Nota.\n')
         self.assertEqual(self.run_scope('001-002'), 0)
 
     def test_target_letters_and_short_forms_do_not_match_other_words(self):
         with self.store.write() as connection:
             self.store.put_term(connection, {'id': 'rab', 'language': 'ro', 'source_language': 'tr', 'source_form': 'Rab', 'reading_form': 'Rab',
-                                             'translation': 'Domnul', 'arabic': None, 'footnote': 'Nota.', 'sense': 'Lord',
+                                             'translation': None, 'arabic': None, 'footnote': 'Nota.', 'sense': 'Lord',
                                              'note': None, 'approval': 'Fixture', 'approved_at': '2026-10-30'})
         self.save('translation/001-a.ro.md', FIRST.replace('începe', 'răbdare, rabdă, începe') )
-        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și Rab (Domnul)[^rab] urmează') + '\n[^rab]: Nota.\n')
+        self.save('translation/002-b.ro.md', SECOND.replace('urmează', 'și Rab[^rab] urmează') + '\n[^rab]: Nota.\n')
         self.assertEqual(self.run_scope('001-002'), 0)
 
     def test_italic_title_is_a_name_not_a_term_use(self):
         self.save('translation/001-a.ro.md', FIRST.replace('începe', 'din tratatul „_Namaz-name_” începe'))
         self.assertEqual(self.run_scope('001-002'), 0)
-        self.save('translation/001-a.ro.md', FIRST.replace('Namazul (rugăciunea)[^namaz] începe', 'Tratatul „Namaz-name” începe'))
+        self.save('translation/001-a.ro.md', FIRST.replace('Namazul[^namaz] începe', 'Tratatul „Namaz-name” începe'))
         with self.assertRaises(RuntimeError):
-            self.run_scope('001-002')
-
-    def test_only_the_first_use_has_the_parenthetical(self):
-        self.save('translation/001-a.ro.md', FIRST.replace('Namazul (rugăciunea)', 'Namazul'))
-        with self.assertRaisesRegex(RuntimeError, 'Missing parenthetical equivalent at the first use of Namazul'):
-            self.run_scope('001-002')
-        self.save('translation/001-a.ro.md', FIRST)
-        self.save('translation/002-b.ro.md', '## b\nNamazurile (rugăciunea) urmează.\n')
-        with self.assertRaisesRegex(RuntimeError, r'Parenthetical after the first use of namaz: Namazurile \(rugăciunea\) in 002-b.ro.md'):
             self.run_scope('001-002')
 
     def test_empty_unit_fails(self):
@@ -194,11 +189,11 @@ class ValidatorTests(unittest.TestCase):
         self.assertEqual(self.run_scope('001-002'), 0)
 
     def test_first_retained_occurrence_in_book_order_carries_the_note(self):
-        self.save('translation/001-a.ro.md', '## a\nNamazul (rugăciunea) mai întâi.\n' + FIRST[5:])
+        self.save('translation/001-a.ro.md', '## a\nNamazul mai întâi.\n' + FIRST[5:])
         with self.assertRaisesRegex(RuntimeError, 'Missing footnote at first term occurrence: namaz in 001-a.ro.md'):
             self.run_scope('001-002')
-        self.save('translation/001-a.ro.md', f'## a\nNamazul (rugăciunea) începe cu {QUOTE}.\n')
-        self.save('translation/002-b.ro.md', f'## b\nNamazurile (rugăciunea)[^namaz] urmează.\n\n[^namaz]: {NOTE}\n')
+        self.save('translation/001-a.ro.md', f'## a\nNamazul începe cu {QUOTE}.\n')
+        self.save('translation/002-b.ro.md', f'## b\nNamazurile[^namaz] urmează.\n\n[^namaz]: {NOTE}\n')
         with self.assertRaisesRegex(RuntimeError, 'Missing footnote at first term occurrence: namaz in 001-a.ro.md'):
             self.run_scope('001-002')
 
@@ -206,10 +201,10 @@ class ValidatorTests(unittest.TestCase):
         self.save('translation/001-a.ro.md', FIRST.replace(NOTE, NOTE + ' Extra.'))
         with self.assertRaisesRegex(RuntimeError, 'Unapproved or altered editorial footnote'):
             self.run_scope('001-002')
-        # A repeated first-use form is refused at the later use.
+        # The note is called once, at the first use.
         self.save('translation/001-a.ro.md', FIRST)
-        self.save('translation/002-b.ro.md', f'## b\nNamazurile (rugăciunea)[^namaz] urmează.\n\n[^namaz]: {NOTE}\n')
-        with self.assertRaisesRegex(RuntimeError, 'Parenthetical after the first use of namaz'):
+        self.save('translation/002-b.ro.md', f'## b\nNamazurile[^namaz] urmează.\n\n[^namaz]: {NOTE}\n')
+        with self.assertRaisesRegex(RuntimeError, 'not attached to its term: namaz'):
             self.run_scope('001-002')
         self.save('translation/001-a.ro.md', FIRST.split('\n\n')[0] + '\n')
         self.save('translation/002-b.ro.md', SECOND + f'\n[^namaz]: {NOTE}\n')
@@ -217,21 +212,21 @@ class ValidatorTests(unittest.TestCase):
             self.run_scope('001-002')
 
     def test_missing_parts_are_decisions(self):
-        """Gloss once, then the original alone; a note without an equivalent; an equivalent without the original."""
+        """The original alone, with or without a note; an equivalent without the original."""
         mehdi = 'Mehdi (arab. mahdī, مَهْدِيّ): cel călăuzit.'
         fixture = {'language': 'ro', 'source_language': 'tr', 'arabic': None, 'footnote': None, 'sense': 's', 'note': None,
                    'approval': 'Fixture', 'approved_at': '2026-10-30'}
         with self.store.write() as connection:
-            for record in ({'id': 'ummet', 'source_form': 'ümmet', 'reading_form': 'ummet', 'translation': 'comunitate'},
+            for record in ({'id': 'ummet', 'source_form': 'ümmet', 'reading_form': 'ummet', 'translation': None},
                            {'id': 'mehdi', 'source_form': 'mehdi', 'reading_form': 'mehdi', 'translation': None, 'footnote': mehdi},
                            {'id': 'aktab', 'source_form': 'aktab', 'reading_form': None, 'translation': 'poli spirituali'}):
                 self.store.put_term(connection, dict(fixture, **record))
-        self.save('translation/001-a.ro.md', FIRST.replace('începe', 'ummetului (comunitatea), lui mehdi[^mehdi] și polilor spirituali începe')
+        self.save('translation/001-a.ro.md', FIRST.replace('începe', 'ummetului, lui mehdi[^mehdi] și polilor spirituali începe')
                   + f'\n[^mehdi]: {mehdi}\n')
         self.save('translation/002-b.ro.md', '## b\nNamazurile ummetului și ale lui mehdi urmează.\n')
         self.assertEqual(self.run_scope('001-002'), 0)
         self.save('translation/002-b.ro.md', '## b\nNamazurile ummetului (comunitatea) urmează.\n')
-        with self.assertRaisesRegex(RuntimeError, 'Parenthetical after the first use of ummet'):
+        with self.assertRaisesRegex(RuntimeError, 'Parenthetical after ummet'):
             self.run_scope('001-002')
 
 if __name__ == '__main__':

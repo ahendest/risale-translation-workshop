@@ -135,7 +135,7 @@ class KnowledgeTests(unittest.TestCase):
         self.terms.append(dict(self.term,id='fr-namaz',language='fr'))
         self.import_data()
         terms=k.load_project_terms(self.adapter_project(),k.ROOT)
-        self.assertEqual(terms,{'namaz':{'reading':'Namaz','gloss':'rugăciune','body':self.term['footnote']}})
+        self.assertEqual(terms,{'namaz':{'reading':'Namaz','body':self.term['footnote']}})
         self.assertTrue(re.fullmatch(k.stem_pattern('nefs poruncitor'),k.fold('Nefsului poruncitor')))
     def test_validator_adapter_missing_store_no_legacy_fallback(self):
         project=self.adapter_project(); project['terminology']='existing-legacy.md'; del project['knowledge']

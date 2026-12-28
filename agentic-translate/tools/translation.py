@@ -21,6 +21,7 @@ import validate_translation
 ROOT = Path(__file__).resolve().parents[1]
 # The user's own, untracked settings: `editor_command`, the model call that `edit` runs.
 LOCAL = 'local.json'
+PROGRESS = 'progress.json'
 EDIT_TIMEOUT = 1800
 
 
@@ -69,6 +70,50 @@ def units(data):
         return []
     return [{'id': path.stem, 'path': relative(path), 'lines': len(path.read_text(encoding='utf-8').splitlines())}
             for path in knowledge.unit_files(dict(data, prepared_source=str(local(data['prepared_source']))))]
+
+
+def translation_file(data, unit_id):
+    return local(data['translation']) / f"{unit_id}.{data['target_language']}.md"
+
+
+def recorded(path):
+    """The finished stage of each unit, `edited` or `reviewed`, in progress.json beside the project."""
+    progress = path.parent / PROGRESS
+    return load(progress) if progress.is_file() else {}
+
+
+def record(path, unit_id, stage):
+    stages = recorded(path)
+    stages.pop(unit_id, None)
+    if stage != 'draft':
+        stages[unit_id] = stage
+    new = path.parent / (PROGRESS + '.new')
+    new.write_text(json.dumps(dict(sorted(stages.items())), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    new.replace(path.parent / PROGRESS)
+
+
+def next_step(data, unit_id, stage):
+    """What the unit needs now: translate, edit, terms, review or done."""
+    target = translation_file(data, unit_id)
+    if not target.is_file():
+        return 'translate'
+    if stage is None:
+        return 'edit'
+    if validate_translation.PENDING_TERM_RE.search(target.read_text(encoding='utf-8')):
+        return 'terms'
+    return 'done' if stage == 'reviewed' else 'review'
+
+
+def mark(project_path, unit_id, stage):
+    path, data = project(project_path)
+    require(any(row['id'] == unit_id for row in units(data)), 'Unknown source unit')
+    target = translation_file(data, unit_id)
+    require(target.is_file(), 'The unit has no translation file')
+    if stage == 'reviewed':
+        require(recorded(path).get(unit_id), 'The unit has not been edited yet')
+        require(next_step(data, unit_id, stage) == 'done', 'The unit still waits for terms')
+    record(path, unit_id, stage)
+    return {'id': unit_id, 'next': next_step(data, unit_id, recorded(path).get(unit_id))}
 
 
 def prepare(source, source_language, target_language, book=None):
@@ -188,8 +233,8 @@ def used_before(data, number, terms):
 def known_terms(data, unit_path):
     """The first occurrence in one unit of each approved term, in any inflection, with its approved wording and
     without a whole glossary. `first_use` tells whether the unit holds the first use that the validator demands:
-    a term with a footnote, or a retained term with an equivalent, that no earlier translated unit holds; the
-    footnote is given only then."""
+    a term with a footnote that no earlier translated unit holds; the footnote is given only then. A kept original
+    comes without a translation, which the book does not print."""
     require(data.get('knowledge'), 'No terminology route for this project')
     number = knowledge.unit_number(unit_path)
     found = {}
@@ -202,8 +247,8 @@ def known_terms(data, unit_path):
         used = used_before(data, number, knowledge.load_project_terms(data, ROOT))
         for identifier, hit in found.items():
             record = records[identifier]
-            first = bool(record['footnote'] or (record['reading_form'] and record['translation'])) and identifier not in used
-            hit.update(reading_form=record['reading_form'], translation=record['translation'], note=record['note'],
+            first = bool(record['footnote']) and identifier not in used
+            hit.update(reading_form=record['reading_form'], translation=None if record['reading_form'] else record['translation'], note=record['note'],
                        first_use=first, footnote=record['footnote'] if first else None)
     return sorted(found.values(), key=lambda hit: (hit['line'], hit['id']))
 
@@ -284,7 +329,7 @@ def restore_verbatim(data, unit_path):
 
 def protected_marks(line, terms, script):
     """What an edit must keep in a line: note calls, waiting placeholders, kept titles, emphasis marks, text in
-    the verbatim script, and each retained term with the form of its first use. Inflection is free."""
+    the verbatim script, and each retained term, alone or with its note call. Inflection is free."""
     v = validate_translation
     plain = v.PLACEHOLDER_RE.sub(lambda match: ' ' * len(match.group()), line)
     retained = []
@@ -329,8 +374,9 @@ def edit(project_path, unit_id):
     path, data = project(project_path)
     row = next((row for row in units(data) if row['id'] == unit_id), None)
     require(row, 'Unknown source unit')
-    target = local(data['translation']) / f"{unit_id}.{data['target_language']}.md"
+    target = translation_file(data, unit_id)
     require(target.is_file(), 'The unit has no translation file')
+    require(recorded(path).get(unit_id) != 'reviewed', 'The unit is already reviewed; the editor would change checked text')
     brief = path.parent.parent / 'SOUL.md'
     instruction = brief.read_text(encoding='utf-8').strip() if brief.is_file() else ''
     require(instruction, f'No editor brief: write {relative(brief)} in the target language only')
@@ -353,6 +399,7 @@ def edit(project_path, unit_id):
             and not any(start <= starts[index] < end for start, end in notes)]
     result = {'target': relative(target), 'lines_sent': len(sent), 'lines_changed': 0, 'lines_kept_as_draft': []}
     if not sent:
+        record(path, unit_id, 'edited')
         return result
     command = [shutil.which(command[0]) or command[0]] + [part.replace('{brief}', instruction) for part in command[1:]]
     with tempfile.TemporaryDirectory() as empty:
@@ -375,6 +422,7 @@ def edit(project_path, unit_id):
         result['lines_changed'] += 1
     if result['lines_changed']:
         target.write_text(''.join(lines), encoding='utf-8')
+    record(path, unit_id, 'edited')
     return result
 
 
@@ -422,6 +470,11 @@ def main(argv=None):
     p.add_argument('--project', required=True)
     p.add_argument('--cursor', type=int, default=0)
     p.add_argument('--limit', type=int, default=10)
+    p.add_argument('--open', action='store_true', help='only the units that are not done')
+    p = commands.add_parser('mark', help='record the finished stage of a unit')
+    p.add_argument('--project', required=True)
+    p.add_argument('--unit', required=True)
+    p.add_argument('--stage', required=True, choices=('draft', 'edited', 'reviewed'))
     for name in ('read', 'verbatim', 'edit'):
         p = commands.add_parser(name)
         p.add_argument('--project', required=True)
@@ -446,13 +499,19 @@ def main(argv=None):
             return 0
         elif args.command == 'edit':
             result = edit(args.project, args.unit)
+        elif args.command == 'mark':
+            result = mark(args.project, args.unit, args.stage)
         elif args.command == 'verses':
             result = verses(args.project)
         elif args.command in ('segments', 'read', 'verbatim'):
-            _, data = project(args.project)
+            path, data = project(args.project)
             rows = units(data)
             if args.command == 'segments':
                 require(args.cursor >= 0 and 1 <= args.limit <= 20, 'Use nonnegative cursor and limit 1–20')
+                stages = recorded(path)
+                rows = [dict(row, next=next_step(data, row['id'], stages.get(row['id']))) for row in rows]
+                if args.open:
+                    rows = [row for row in rows if row['next'] != 'done']
                 stop = args.cursor + args.limit
                 result = {'items': rows[args.cursor:stop], 'total': len(rows), 'next_cursor': stop if stop < len(rows) else None}
             else:

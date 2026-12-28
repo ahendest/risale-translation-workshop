@@ -86,6 +86,8 @@ def validate(content):
         # A missing reading form, translation or footnote is a decision, not an error.
         for key in ('translation', 'footnote', 'paragraph'):
             text_or_null(option[key], key)
+        require(not (content['reading_form'] and option['translation']),
+                'The original and its translation never stand together: give a reading form or a translation')
         require(content['reading_form'] or option['translation'] or content.get('note'), 'A term needs a reading form, a translation or a note')
         require(not option['footnote'] or content['reading_form'] or option['translation'],
                 'A footnote is called after the term; it needs a reading form or a translation')

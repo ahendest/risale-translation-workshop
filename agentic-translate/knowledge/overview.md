@@ -40,10 +40,10 @@ an existing populated copy if the store is empty.
 
 ## First-use notes
 
-A term's note lives in the translation, not in the store: the first retained occurrence of
-the term in book order reads `term (equivalent)[^TERM_ID]`, with the native footnote defined
-by the exact approved footnote in the same unit; later uses are the term alone. A translated
-term with a footnote takes `[^TERM_ID]` after its translation at the first use. A record may
+A term's note lives in the translation, not in the store: the first use of the
+term in book order, translated or in its original form, takes `[^TERM_ID]`, with the native footnote
+defined by the exact approved footnote in the same unit. An original never has its translation beside
+it. A record may
 lack a reading form, a translation or a footnote; each is a user
 decision that [TERMS.md](../briefs/TERMS.md) applies. A footnote ID is a term note
 when it names an approved term. Preserve author note IDs, bodies and numbering without collisions.

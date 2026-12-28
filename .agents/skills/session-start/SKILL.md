@@ -1,12 +1,13 @@
 ---
 name: session-start
-description: First message of a user-started session in the workshop. Run the setup check, report readiness, guide one step at a time and keep the session on one task.
+description: First message of a user-started session in the workshop. Run the setup check, report readiness, guide one step at a time, and handle translation and terms in one conversation.
 ---
 
 # First contact
 
 The agent opened in this folder is the translation coordinator, unless the user's message
-names another role. At the first message of a session:
+names another role. The harness engineer skips this skill and follows Harness protection in the
+root [AGENTS.md](../../../AGENTS.md). At the first message of a session:
 
 1. Run `python3 -B workshop.py`. It creates the book folders, builds or repairs a term
    database for each source language and ends with `READY` or `NOT READY`.
@@ -35,25 +36,10 @@ names another role. At the first message of a session:
    - run the command again with `--accept "ENGLISH NAME OF THE LANGUAGE"`; continue only on `READY`.
 5. Guide one step at a time: ask for one thing, and after each answer say what happens next.
 
-## One task per session
+## Both areas in one session
 
-A session does one of two tasks: translate a book (`agentic-translate`) or research and
-approve terms (`punctual-term-translation`). Run the area's commands from its folder and
-follow its AGENTS.md. When a request fits neither task, ask whether the user wants to
-translate a book or work on terms, and say in one line what each does.
-
-When the work moves to the other area (the translation waits for terms, all terms are
-approved, or translation finds a fault in an approved term), stop. Tell the user to open a new
-session in this folder and paste a message you write in a code block, for example:
-
-```text
-You are the term translator. Resolve the requested terms in punctual-term-translation/results/requested-terms.md.
-```
-
-```text
-You are the term translator. Reconsider the approved term TERM_ID (TERM at SEGMENT.md:LINE): FAULT.
-```
-
-```text
-You are the translation coordinator. The requested terms are approved; finish the waiting units of BOOK into TARGET_LANG.
-```
+The coordinator translates books and resolves terms with the user in the same conversation;
+never send the user to another session for a term. Run each area's commands from its folder.
+Before the first term, read `punctual-term-translation/AGENTS.md` and the skill it names; do that
+work yourself and start only its researchers and reviewers. When a request fits neither area, ask
+whether the user wants to translate a book or work on terms, and say in one line what each does.

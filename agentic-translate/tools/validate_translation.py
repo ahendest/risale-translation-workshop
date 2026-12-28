@@ -7,8 +7,8 @@ that the translation keeps exactly as printed. A source written in that script o
 Each source unit `NNN-name.md` has the target file `NNN-name.<language>.md`.
 
 A term's first use is read from the translation itself: in book order, the first retained
-occurrence of an approved term carries its parenthetical equivalent and footnote call, and the
-book defines that note once. Later occurrences are the term alone, without a parenthetical. A translated term with a
+occurrence of an approved term with a footnote carries its call, and the book defines that note
+once. A retained term is always alone, never followed by its equivalent in parentheses. A translated term with a
 footnote has no retained form to find: its note is due by the first unit whose source holds the term. A term ID is a footnote ID
 that names an approved term; other footnotes are author notes. A verse note, which
 `translation.py verses` writes, reads as the Quran label of the target language and the reference.
@@ -36,7 +36,7 @@ QURAN_NOTE_RE = re.compile(r"^\[\^(" + QURAN_PREFIX + r"[0-9_-]+)\]:[ \t]*(.*)$"
 PLACEHOLDER_RE = re.compile(r"\{\{TERM:[^}\n]*\}\}")
 TERM_DEFINITION_RE = re.compile(r"^\[\^([^\]\n]+)\]:[ \t]*(.*)$")
 TERM_REFERENCE_RE = re.compile(r"\[\^([^\]\n]+)\]")
-# A retained term may be inflected freely; its first use requires the parenthetical equivalent.
+# A retained term may be inflected freely; its equivalent never follows it in parentheses.
 PARENTHETICAL_RE = re.compile(r" \([^()\n]+\)")
 NOTE_ID_RE = re.compile(r"\[\^([^\]\n]+)\]")
 # A kept book or treatise title is written in italics, `_Title_`; it is a name, not a term use.
@@ -83,17 +83,13 @@ def case_fold(text: str) -> str:
     return "".join(c.lower()[:1] for c in text.translate(APOSTROPHES))
 
 
-def reading_pattern(reading: str, gloss: str | None) -> str:
+def reading_pattern(reading: str) -> str:
     """A reading form in any inflection: each word may take any ending; letters keep their diacritics."""
     words = [re.escape(word) for word in case_fold(reading).split()]
     pattern = r"(?<![\w-])" + r"[\w-]*\s+".join(words) + r"[\w-]*"
-    # A form of three letters or fewer begins many other words (rabdă is not Rab): an inflected
-    # short form counts only before its equivalent, in parentheses or not.
+    # A form of three letters or fewer begins many other words (rabdă is not Rab): it counts only uninflected.
     if len(words) == 1 and len(reading) <= 3:
-        equivalent = case_fold((gloss or "").split()[0]) if gloss else ""
-        stem = re.escape(equivalent[:max(3, len(equivalent) - 2)])
-        after = r"\s+\(?" + stem if stem else r"(?!)"
-        return r"(?<![\w-])" + words[0] + r"(?:(?![\w])|[\w-]*(?=" + after + r"))"
+        return r"(?<![\w-])" + words[0] + r"(?![\w])"
     return pattern
 
 
@@ -106,7 +102,7 @@ def retained_occurrences(prose: str, terms: dict) -> list[tuple[int, int, str]]:
     calls += [match.span() for match in TITLE_RE.finditer(prose)]
     retained = {identifier: term for identifier, term in terms.items() if term["reading"]}
     for identifier, term in sorted(retained.items(), key=lambda item: -len(item[1]["reading"])):
-        for match in re.finditer(reading_pattern(term["reading"], term["gloss"]), folded):
+        for match in re.finditer(reading_pattern(term["reading"]), folded):
             # Apostrophe-linked source compounds are separate concepts.
             if prose[match.end():].startswith(("’", "'")):
                 continue
@@ -146,26 +142,19 @@ def check_editorial_footnotes(text: str, path: Path, terms: dict, noted: set[str
     if {match.group(1) for match in calls} != defined_here:
         raise RuntimeError(f"Terminology notes must be called and defined in the same unit: {path.name}")
 
-    # The first use reads `term (equivalent)[^id]`: the parenthetical when the term has an equivalent, the
-    # call when it has a footnote. Later uses are the term alone, without parentheses. A term with
-    # neither has no first use.
+    # A retained term stands alone, at its first use with the call of its footnote.
     attached = set()
     for start, end, identifier in retained_occurrences(prose, terms):
         term = terms[identifier]
-        gloss = bool(term["gloss"])
         parenthetical = PARENTHETICAL_RE.match(prose, end)
-        if identifier in noted or not (gloss or term["body"]):
-            if parenthetical:
-                raise RuntimeError(f"Parenthetical after the first use of {identifier}: {prose[start:end]}{parenthetical.group()} "
-                                   f"in {path.name}; write the term alone")
+        if parenthetical:
+            raise RuntimeError(f"Parenthetical after {identifier}: {prose[start:end]}{parenthetical.group()} "
+                               f"in {path.name}; write the term alone")
+        if identifier in noted or not term["body"]:
             continue
-        if gloss and not parenthetical:
-            raise RuntimeError(f"Missing parenthetical equivalent at the first use of {prose[start:end]} in {path.name}")
-        after = parenthetical.end() if gloss else end
-        if term["body"]:
-            if not prose[after:].startswith(f"[^{identifier}]"):
-                raise RuntimeError(f"Missing footnote at first term occurrence: {identifier} in {path.name}")
-            attached.add((after, identifier))
+        if not prose[end:].startswith(f"[^{identifier}]"):
+            raise RuntimeError(f"Missing footnote at first term occurrence: {identifier} in {path.name}")
+        attached.add((end, identifier))
         noted.add(identifier)
     for call in calls:
         if not terms[call.group(1)]["reading"] and prose[:call.start()][-1:].strip():
@@ -286,7 +275,7 @@ def main(argv=None) -> int:
                            f"complete the term before validation")
     print(f"translation-ok units={len(scope)}: present and non-empty, no waiting terms, "
           f"author notes kept={notes}" + (f", verbatim {script.title()} kept" if script else "") +
-          f", first uses with parenthetical and note={len(noted)}, later uses alone; meaning is not checked")
+          f", first uses with note={len(noted)}; meaning is not checked")
     return 0
 
 

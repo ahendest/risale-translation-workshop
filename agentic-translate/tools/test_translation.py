@@ -139,9 +139,10 @@ class TranslationTests(unittest.TestCase):
         self.assertNotIn('Namaz', json.dumps(output))
         _, second = self.cli('segments', '--project', t.relative(self.manifest), '--cursor', '1')
         unit = second['result']['items'][0]
-        self.assertEqual(unit, {'id': '002-two', 'path': 'sources/book/segments/002-two.md', 'lines': 2})
+        self.assertEqual(unit, {'id': '002-two', 'path': 'sources/book/segments/002-two.md', 'lines': 2, 'next': 'translate'})
         _, read = self.cli('read', '--project', t.relative(self.manifest), '--unit', unit['id'])
         # read names the source file and its terms; the text is read from the file, once.
+        unit.pop('next')
         self.assertEqual(read['result'], {'source': unit, 'known_terms': []})
 
     def test_verbatim_restores_the_source_order_of_combining_marks_only(self):
@@ -232,21 +233,21 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(code, 0)
         record = self.term()
         wording = {'id': 'namaz', 'term': 'namaz', 'text': 'Namaz', 'line': 2, 'reading_form': 'namaz',
-                   'translation': 'rugăciune rituală', 'note': None}
+                   'translation': None, 'note': None}
         self.assertEqual(result['result']['known_terms'], [dict(wording, first_use=True, footnote=record['footnote'])])
         self.assertEqual(t.fingerprint(self.store.db), before)
         # An earlier translated unit that holds the term: this unit writes a later use and needs no footnote.
         self.save('sources/book/segments/002-two.md', '## text/two.xhtml\nNamaz.\n')
         self.save('translations/ro/book/translation/001-one.ro.md',
-                  f"## text/one.xhtml\nNamazul (rugăciunea rituală)[^namaz].\n\n[^namaz]: {record['footnote']}\n".replace('\nwith', '\n    with'))
+                  f"## text/one.xhtml\nNamazul[^namaz].\n\n[^namaz]: {record['footnote']}\n".replace('\nwith', '\n    with'))
         _, later = self.cli('read', '--project', t.relative(self.manifest), '--unit', '002-two')
         self.assertEqual(later['result']['known_terms'], [dict(wording, text='Namaz', first_use=False, footnote=None)])
         # While no earlier unit holds the term, the first use stays open.
         self.save('translations/ro/book/translation/001-one.ro.md', '## text/one.xhtml\nText.\n')
         _, again = self.cli('read', '--project', t.relative(self.manifest), '--unit', '002-two')
         self.assertTrue(again['result']['known_terms'][0]['first_use'])
-        # A retained term without equivalent and footnote has no first use, as in the validator.
-        self.term(translation=None, footnote=None)
+        # A retained term without a footnote has no first use, as in the validator.
+        self.term(footnote=None)
         _, bare = self.cli('read', '--project', t.relative(self.manifest), '--unit', '002-two')
         self.assertFalse(bare['result']['known_terms'][0]['first_use'])
         # A translated term with a footnote: its first use stays open until an earlier unit calls the note.
@@ -277,7 +278,7 @@ class TranslationTests(unittest.TestCase):
             self.save(f'translations/ro/{name}.md', 'Own version.\n' + (knowledge.ROOT / f'briefs/{name}.md').read_text(encoding='utf-8'))
         self.save('translations/ro/briefs.json', {'language': 'Romanian'})
         text = t.brief(project, '001-one', 'translator')
-        for part in ('## Terms', '"translation": "rugăciune rituală"', '"first_use": true', '--units 001-001',
+        for part in ('## Terms', '"reading_form": "namaz"', '"first_use": true', '--units 001-001',
                      'sources/book/segments/001-one.md:LINE', '{{TERM:original form}}'):
             self.assertIn(part, text)
         self.assertNotIn('null', text)
@@ -332,7 +333,7 @@ class TranslationTests(unittest.TestCase):
         self.save('local.json', {'editor_command': [sys.executable, '-c', self.EDITOR + answer, '{brief}', str(self.seen)]})
         self.save('translations/ro/SOUL.md', 'Brief in the target language.\n')
         return self.save('translations/ro/book/translation/001-one.ro.md',
-                         '## text/one.xhtml\n\n### Draft heading\n\nDraft one الله, namaz (rugăciune rituală)[^namaz].\n\n'
+                         '## text/one.xhtml\n\n### Draft heading\n\nDraft one الله, namaz[^namaz].\n\n'
                          '**Draft** two.[^1]\n\n[^1]: Draft note.\n\n    Draft continued.\n\n[^namaz]: Approved note.\n')
 
     def test_edit_gives_the_editor_only_the_brief_and_the_target_text(self):
@@ -344,11 +345,11 @@ class TranslationTests(unittest.TestCase):
         # The instruction is the language's SOUL.md; the call runs in an empty folder.
         self.assertEqual((seen['brief'], seen['folder']), ('Brief in the target language.', []))
         # Neither the locator that the source also holds nor the approved term's note is sent.
-        self.assertEqual(seen['text'], '¶1 ### Draft heading\n\n¶2 Draft one الله, namaz (rugăciune rituală)[^namaz].\n\n'
+        self.assertEqual(seen['text'], '¶1 ### Draft heading\n\n¶2 Draft one الله, namaz[^namaz].\n\n'
                                        '¶3 **Draft** two.[^1]\n\n¶4 [^1]: Draft note.\n\n¶5 Draft continued.\n')
         # The heading keeps its draft form; a continued note line keeps its indent.
         self.assertEqual(target.read_text(encoding='utf-8'),
-                         '## text/one.xhtml\n\n### Draft heading\n\nEdited one الله, namaz (rugăciune rituală)[^namaz].\n\n'
+                         '## text/one.xhtml\n\n### Draft heading\n\nEdited one الله, namaz[^namaz].\n\n'
                          '**Edited** two.[^1]\n\n[^1]: Edited note.\n\n    Edited continued.\n\n[^namaz]: Approved note.\n')
 
     def test_edit_keeps_the_draft_of_a_line_whose_protected_marks_changed(self):
@@ -356,15 +357,15 @@ class TranslationTests(unittest.TestCase):
         result = t.edit(t.relative(self.manifest), '001-one')
         self.assertEqual((result['lines_changed'], result['lines_kept_as_draft']), (2, [5, 7]))
         text = target.read_text(encoding='utf-8')
-        self.assertIn('Draft one الله, namaz (rugăciune rituală)[^namaz].\n', text)
+        self.assertIn('Draft one الله, namaz[^namaz].\n', text)
         self.assertIn('**Draft** two.[^1]\n', text)
         self.assertIn('[^1]: Edited note.\n', text)
         terms = knowledge.load_project_terms(t.load(self.manifest), self.root)
         marks = lambda line: t.protected_marks(line, terms, 'ARABIC')
-        # A retained term may be inflected; its first-use form, emphasis and note definition may not change.
-        self.assertEqual(marks('A namaz (x)[^namaz] b.'), marks('B, namazul (y)[^namaz].'))
-        for changed in ('A namaz[^namaz] b.', 'A namaz (x) b.', 'A b.', 'A **namaz** (x)[^namaz] b.', '[^namaz]: A namaz (x) b.'):
-            self.assertNotEqual(marks('A namaz (x)[^namaz] b.'), marks(changed), changed)
+        # A retained term may be inflected; its note call, emphasis and note definition may not change.
+        self.assertEqual(marks('A namaz[^namaz] b.'), marks('B, namazul[^namaz].'))
+        for changed in ('A namaz (x)[^namaz] b.', 'A namaz b.', 'A b.', 'A **namaz**[^namaz] b.', '[^namaz]: A namaz b.'):
+            self.assertNotEqual(marks('A namaz[^namaz] b.'), marks(changed), changed)
 
     def test_edit_takes_the_returned_lines_and_keeps_the_others(self):
         target = self.edit_unit("print('¶5 New end.\\n\\n¶4 [^1]: Broken\\nover lines.')")
@@ -389,6 +390,38 @@ class TranslationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Editor command failed'):
             t.edit(t.relative(self.manifest), '001-one')
         self.assertEqual(t.fingerprint(target), before)
+
+    def test_progress_names_the_next_step_of_each_unit(self):
+        project = t.relative(self.manifest)
+        step = lambda *more: [item['next'] for item in self.cli('segments', '--project', project, *more)[1]['result']['items']]
+        mark = lambda stage: self.cli('mark', '--project', project, '--unit', '001-one', '--stage', stage)
+        self.assertEqual(step(), ['translate'])
+        self.assertIn('no translation file', mark('edited')[1]['error'])
+        target = self.edit_unit("print('¶0')")
+        self.assertEqual(step(), ['edit'])
+        self.assertIn('not been edited', mark('reviewed')[1]['error'])
+        # A failed call finishes no stage.
+        self.edit_unit("sys.exit('refused')")
+        self.assertEqual(self.cli('edit', '--project', project, '--unit', '001-one')[0], 2)
+        self.assertEqual(step(), ['edit'])
+        self.edit_unit("print('¶0')")
+        t.edit(project, '001-one')
+        self.assertEqual(step(), ['review'])
+        finished = target.read_text(encoding='utf-8')
+        target.write_text(finished + '\n{{TERM:audit}}\n', encoding='utf-8')
+        self.assertEqual(step(), ['terms'])
+        self.assertIn('waits for terms', mark('reviewed')[1]['error'])
+        target.write_text(finished, encoding='utf-8')
+        self.assertEqual(mark('reviewed')[1]['result'], {'id': '001-one', 'next': 'done'})
+        self.assertEqual((step(), step('--open')), (['done'], []))
+        # Reviewed text does not go back to the editor; a new draft does. A corrected text stays reviewed.
+        with self.assertRaisesRegex(ValueError, 'already reviewed'):
+            t.edit(project, '001-one')
+        target.write_text(finished.replace('two', 'three'), encoding='utf-8')
+        self.assertEqual(step(), ['done'])
+        self.assertEqual(mark('draft')[1]['result']['next'], 'edit')
+        target.unlink()
+        self.assertEqual(step(), ['translate'])
 
     def test_edit_needs_the_brief_and_the_command(self):
         self.edit_unit("print(text)")

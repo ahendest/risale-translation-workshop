@@ -8,19 +8,14 @@ shared store already holds it
 established.
 
 A concept that the target language names with a usual word is translated: record that word
-as the equivalent, without a reading form. Keep the original only when the target language has
-no usual word for the concept, or when the user wants the term kept. Format of a kept term:
+as the equivalent. When it has none, propose a short rendering and a footnote with the original
+and its Arabic spelling. Keep the original in the text only when the user wants it.
 
-> the original term in the reading form of the target language (the approved equivalent)¹
->
-> ¹ footnote with the Arabic spelling of the term, used only at the first appearance in the book
->
-> later appearances: the original term in the reading form, alone
+The original and its translation never stand side by side in the text. A record has one of them:
 
-A record keeps only the parts the user approves; each missing part is a decision:
-
-- no reading form: the equivalent alone; the original only in its footnote, when it has one;
-- no equivalent: the original alone, with its note call at the first use;
+- equivalent: the text says it; the original stands only in the footnote, when there is one;
+- reading form: the text keeps the original alone; its meaning stands only in the footnote;
+- a footnote is called at the first use in the book;
 - no footnote: no note call;
 - a note alone: guidance for the book translator, who translates by meaning.
 

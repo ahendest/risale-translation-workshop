@@ -47,8 +47,8 @@ For Arabic passages that OCR reads badly, choose one of these ways:
 
 When the whole source is Arabic, there are no "Arabic quotations" to keep: the Arabic text is
 the text to translate. Do not ask for the Arabic to be kept as printed. Technical and religious
-terms are handled by the terminology area like any other term: the book prints the original
-term with its approved translation, and a short note explains it at its first use.
+terms are handled by the terminology area like any other term: the book prints the approved
+translation, or the original when the user keeps it, and a short note can explain it at its first use.
 
 ## Before you start a request
 

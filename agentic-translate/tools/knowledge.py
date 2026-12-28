@@ -457,7 +457,7 @@ def load_project_terms(project, repo_root=ROOT):
     required(manifest,['target_language','source_language'])
     if not manifest.get('knowledge'): fail('missing_knowledge_route','Project has no knowledge configuration route')
     store=Knowledge(resolve(manifest['knowledge']),manifest['source_language'])
-    return {r['id']:{'reading':r['reading_form'],'gloss':r['translation'],'body':r['footnote']}
+    return {r['id']:{'reading':r['reading_form'],'body':r['footnote']}
             for r in store.terms_list(manifest['target_language'],manifest['source_language'])}
 
 def main(argv=None):
