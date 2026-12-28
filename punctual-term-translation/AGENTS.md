@@ -46,6 +46,7 @@ Start with [term-translator](.agents/skills/term-translator/SKILL.md).
 ## Never do
 
 - Spawn another term-translator. Delegate only research and review.
+- Propose an equivalent or footnote of your own to the user; proposals come from researchers.
 - Skip review or submit one candidate for a self-created translation.
 - Give a researcher or reviewer anything besides its `brief` command: no reasoning, preference,
   research sources or conversation history.

@@ -21,9 +21,13 @@ punctual-term-translation.
    original is only a word prefix of the request or a part of a compound request; decide by the
    paragraph: for a derived or inflected word of a candidate, ask again with
    `--term-id CANDIDATE_ID`; for another concept, ask again with `--new`.
-2. **Wording the user has already decided** (`user: DECISION`, or said in the conversation): no
-   agent and no research. Submit it with route `directed` ([recording.md](recording.md)) and go
-   to approval. For a word derived from an approved term, ask the user for the wording first.
+2. **Wording the user has already decided** (`user: DECISION`, or their own words in the
+   conversation; a yes to wording you suggested is not a decision): no agent and no research.
+   Submit it with route `directed` ([recording.md](recording.md)) and go to approval. For a word
+   derived from an approved term, ask the user for the wording first. For "translate by meaning"
+   without wording, submit a note alone that contains no equivalent. When the user wants a
+   footnote but gives no words for it, take the term through step 3 and offer the researcher's
+   footnote with the user's treatment; when it has none, ask the user for the words or record none.
 3. **Every other term:** start one fresh **term-researcher** per run, up to three at a time.
    Give terms that must stay distinct from each other to one researcher together, with
    `--run` repeated. Its whole prompt is this command, with the absolute path of

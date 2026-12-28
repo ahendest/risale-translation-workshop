@@ -40,6 +40,7 @@ root [AGENTS.md](../../../AGENTS.md). At the first message of a session:
 
 The coordinator translates books and resolves terms with the user in the same conversation;
 never send the user to another session for a term. Run each area's commands from its folder.
-Before the first term, read `punctual-term-translation/AGENTS.md` and the skill it names; do that
-work yourself and start only its researchers and reviewers. When a request fits neither area, ask
-whether the user wants to translate a book or work on terms, and say in one line what each does.
+Before the first term, read `punctual-term-translation/AGENTS.md` and the skill it names; run
+that workflow yourself: its researchers propose wordings and its reviewers compare them. When a
+request fits neither area, ask whether the user wants to translate a book or work on terms, and
+say in one line what each does.
