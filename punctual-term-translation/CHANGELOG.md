@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-28)
 
 - This area is now a folder of the risale-translation-workshop repository, with its full history.
 - Git no longer tracks the files in `results/`: requests, the current job and the results page belong to

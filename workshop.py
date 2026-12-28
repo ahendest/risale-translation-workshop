@@ -52,13 +52,20 @@ def split_single_store(config):
     old = folder / 'knowledge.jsonl'
     if old.is_file():
         records = [json.loads(line) for line in lines(old)]
+        moved = 0
         for source in config['source_languages']:
             own = [line for line, r in zip(lines(old), records) if r.get('source_language') == source]
             target = folder / f'{source}.jsonl'
             if own and not target.exists():
                 target.write_text(''.join(line + '\n' for line in own), encoding='utf-8')
+                moved += len(own)
         old.rename(folder / 'knowledge.jsonl.old')
-        notes.append('Your approved terms moved into one store per source language; the old text copy is knowledge.jsonl.old')
+        if moved:
+            notes.append(f'{moved} approved terms moved into one store per source language; '
+                         'the old text copy is knowledge/knowledge.jsonl.old')
+        if len(records) > moved:
+            warnings.append(f'{len(records) - moved} terms of the earlier single store were not moved; they stay in '
+                            'agentic-translate/knowledge/knowledge.jsonl.old and must be approved again')
     if (folder / 'knowledge.sqlite').exists():
         set_aside(folder / 'knowledge.sqlite')
 
