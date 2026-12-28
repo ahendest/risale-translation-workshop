@@ -3,6 +3,8 @@
 ## Unreleased
 
 - This area is now a folder of the risale-translation-workshop repository, with its full history.
+- Git no longer tracks the files in `results/`: requests, the current job and the results page belong to
+  each copy. The tools create them.
 - The translation coordinator resolves requested terms in its own conversation; a separate session is optional.
 - A term is translated or keeps its original, never both: `submit` refuses a reading form with a
   translation. Without a usual word, the researcher proposes short renderings whose footnote holds the

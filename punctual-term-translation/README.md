@@ -37,7 +37,7 @@ When there is an established word, you get that one proposal. When there is none
 writes two proposals, A and B, each with its note, and a second, independent agent compares them
 with the book and picks A, B or neither.
 
-Everything appears in [results/results.md](results/results.md): the paragraph from the book,
+Everything appears in `results/results.md`: the paragraph from the book,
 both proposals, their notes and the reviewer's choice. Read it, then tell the agent exactly
 which wording you approve, for example "I approve proposal A as written". You approve in the
 conversation; the agent records it. Your choice is final, also when the reviewer picked the
